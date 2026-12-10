@@ -73,6 +73,9 @@ button {
   overflow: hidden;
   transition: background-color 0.3s;
 }
+.island.is-open {
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+}
 .island.glassy {
   background: transparent;
 }
@@ -92,7 +95,6 @@ button {
   inset: -40px;
   width: calc(100% + 80px);
   height: calc(100% + 80px);
-  filter: blur(26px) saturate(1.7);
 }
 .glass .tint {
   position: absolute;
@@ -106,6 +108,8 @@ button {
   top: 0;
   left: 50%;
   transform-origin: 50% 0;
+  contain: layout paint;
+  will-change: transform, opacity;
 }
 
 /* panel */

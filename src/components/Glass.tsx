@@ -33,9 +33,16 @@ export function Glass({ open, tint, rect }: { open: boolean; tint: number; rect:
       const dv = new DataView(buf);
       const w = dv.getUint32(0, true);
       const h = dv.getUint32(4, true);
-      c.width = w;
-      c.height = h;
-      c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(buf, 8, w * h * 4), w, h), 0, 0);
+      const src = document.createElement("canvas");
+      src.width = w;
+      src.height = h;
+      src.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(buf, 8, w * h * 4), w, h), 0, 0);
+      const pad = 10;
+      c.width = w + pad * 2;
+      c.height = h + pad * 2;
+      const g = c.getContext("2d")!;
+      g.filter = "blur(7px) saturate(1.7)";
+      g.drawImage(src, -pad, -pad, w + pad * 4, h + pad * 4);
     });
     return () => {
       alive = false;

@@ -139,6 +139,7 @@ type Phase = "focus" | "break";
 
 type Ui = {
   open: boolean;
+  compact: boolean;
   notice: Notice | null;
   ocrBusy: boolean;
   draggingOut: boolean;
@@ -162,6 +163,7 @@ let noticeTimer: number | undefined;
 
 export const useUi = create<Ui>()((set, get) => ({
   open: false,
+  compact: false,
   notice: null,
   ocrBusy: false,
   draggingOut: false,

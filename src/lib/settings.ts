@@ -119,8 +119,7 @@ export const useSettings = create<Store>()(
 export const S = () => useSettings.getState();
 
 export function notchScale(s: Settings["size"]) {
-  if (s !== "auto") return s;
-  return window.screen.width >= 2400 ? 1.15 : 1;
+  return (s === "auto" ? 1 : s) * 0.82;
 }
 
 export const CITIES: { tz: string; name: string }[] = [

@@ -6,10 +6,13 @@ use tauri::{Emitter, PhysicalPosition, PhysicalSize, WebviewWindow};
 use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::Graphics::Gdi::{
     CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SelectObject, SetStretchBltMode, StretchBlt, BITMAPINFO,
-    BITMAPINFOHEADER, BI_RGB, CAPTUREBLT, DIB_RGB_COLORS, HALFTONE, SRCCOPY,
+    BITMAPINFOHEADER, BI_RGB, CAPTUREBLT, DIB_RGB_COLORS, HALFTONE, SRCCOPY, GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
 };
 use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN};
-use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetForegroundWindow, SetForegroundWindow, SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE};
+use windows::Win32::Foundation::RECT as WinRect;
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowRect, IsIconic, IsZoomed, SetForegroundWindow, SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
+};
 
 const WIN_W: f64 = 820.0;
 const WIN_H: f64 = 440.0;
@@ -135,6 +138,40 @@ fn cursor_inside() -> bool {
     px >= left && px < left + w * g.scale && py >= top && py < top + h * g.scale
 }
 
+#[derive(Clone, Copy, PartialEq, Default)]
+struct Cover {
+    fullscreen: bool,
+    maximized: bool,
+}
+
+fn cover(me: isize, fg: isize) -> Option<Cover> {
+    if fg == 0 || fg == me {
+        return None;
+    }
+    unsafe {
+        let fgw = HWND(fg as *mut _);
+        let mut class = [0u16; 64];
+        let n = GetClassNameW(fgw, &mut class) as usize;
+        let class = String::from_utf16_lossy(&class[..n]);
+        if matches!(class.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd") || IsIconic(fgw).as_bool() {
+            return Some(Cover::default());
+        }
+        let mon = MonitorFromWindow(HWND(me as *mut _), MONITOR_DEFAULTTONEAREST);
+        if MonitorFromWindow(fgw, MONITOR_DEFAULTTONEAREST) != mon {
+            return Some(Cover::default());
+        }
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let mut r = WinRect::default();
+        if !GetMonitorInfoW(mon, &mut mi).as_bool() || GetWindowRect(fgw, &mut r).is_err() {
+            return Some(Cover::default());
+        }
+        let m = mi.rcMonitor;
+        let zoomed = IsZoomed(fgw).as_bool();
+        let full = !zoomed && r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom;
+        Some(Cover { fullscreen: full, maximized: zoomed || full })
+    }
+}
+
 fn fullscreen_app() -> bool {
     unsafe { SHQueryUserNotificationState() }
         .map(|s| s == QUNS_BUSY || s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE)
@@ -146,6 +183,8 @@ pub fn start(window: WebviewWindow) {
         let me = hwnd_of(&window);
         let mut inside = false;
         let mut hidden = false;
+        let mut compact = false;
+        let mut last_cover = Cover::default();
         let mut tick = 0u32;
         loop {
             thread::sleep(Duration::from_millis(30));
@@ -163,12 +202,22 @@ pub fn start(window: WebviewWindow) {
                 LAST_FOREGROUND.store(fg, Relaxed);
             }
 
-            if tick % 50 == 0 {
-                let busy = LAYOUT.lock().unwrap().hide_fullscreen && fullscreen_app();
+            if tick % 8 == 0 {
+                if let Some(c) = cover(me, fg) {
+                    last_cover = c;
+                }
+                let hide_full = LAYOUT.lock().unwrap().hide_fullscreen;
+                let busy = hide_full && (last_cover.fullscreen || fullscreen_app());
+                if last_cover.maximized != compact {
+                    compact = last_cover.maximized;
+                    let _ = window.emit("compact", compact);
+                }
                 if busy != hidden {
                     hidden = busy;
                     let _ = if busy { window.hide() } else { window.show() };
                 }
+            }
+            if tick % 50 == 0 {
                 if target(&window).is_some_and(|t| t != *GEO.lock().unwrap()) {
                     place(&window);
                 }

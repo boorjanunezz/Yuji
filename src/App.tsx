@@ -31,7 +31,7 @@ function sizeFor(mode: Mode): Size {
     case "toast":
       return { w: 440, h: 46, r: floating ? 23 : 21 };
     default:
-      if (s.minimal) return { w: 150, h: 26, r: floating ? 13 : 10 };
+      if (s.minimal || useUi.getState().compact) return { w: 150, h: 26, r: floating ? 13 : 10 };
       return { w: s.clock || s.mascot ? 214 : 190, h: 32, r: floating ? 16 : 12 };
   }
 }
@@ -53,7 +53,7 @@ function setHover(inside: boolean) {
   clearTimeout(hoverTimer);
   const ui = useUi.getState();
   if (inside && !ui.open && S().openOn === "hover") hoverTimer = window.setTimeout(() => useUi.getState().setOpen(true), 110);
-  if (!inside && ui.open) hoverTimer = window.setTimeout(() => !hovering && !shouldHoldOpen() && closeNotch(), 280);
+  if (!inside && ui.open) hoverTimer = window.setTimeout(() => !hovering && !shouldHoldOpen() && closeNotch(), 160);
 }
 
 const hm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -147,6 +147,7 @@ function useBackend() {
       }),
       on<{ text: string }>("clipboard", ({ text }) => data().addClip(text)),
       on<boolean>("hover", setHover),
+      on<boolean>("compact", (compact) => useUi.setState({ compact })),
       on("toggle", () => (ui().open ? closeNotch() : ui().setOpen(true))),
       on<Tab>("show-tab", (t) => {
         data().setTab(t);
@@ -262,6 +263,7 @@ export default function App() {
   const media = useUi((s) => s.media);
   const pomoRunning = useUi((s) => s.pomo.running);
   const ocrBusy = useUi((s) => s.ocrBusy);
+  const compact = useUi((s) => s.compact);
   useBackend();
   useDemo();
   useCalendar(st.icalUrl);
@@ -269,13 +271,14 @@ export default function App() {
   const scale = notchScale(st.size);
   const floating = st.style === "floating";
   const top = floating ? FLOAT_TOP : 0;
-  const live = (media.has && media.playing) || pomoRunning || ocrBusy;
+  const live = !compact && ((media.has && media.playing) || pomoRunning || ocrBusy);
   const mode: Mode = open ? "open" : notice ? (notice.kind === "toast" ? "toast" : "hud") : live ? "live" : "idle";
   const { w, h, r } = sizeFor(mode);
   const sp = springs();
   const spring = mode === "open" ? sp.open : sp.close;
   const layerKey = mode === "hud" && notice ? `hud-${notice.kind}` : mode === "toast" && notice?.kind === "toast" ? `toast-${notice.title}-${notice.detail}` : mode;
-  const blur = st.motionBlur ? "blur(8px)" : "blur(0px)";
+  const blur = st.motionBlur ? { filter: "blur(8px)" } : {};
+  const sharp = st.motionBlur ? { filter: "blur(0px)" } : {};
 
   useEffect(() => {
     document.documentElement.style.zoom = String(scale);
@@ -314,14 +317,13 @@ export default function App() {
           </>
         )}
         <motion.div
-          className={"island" + (open && st.glass ? " glassy" : "")}
+          className={"island" + (open ? " is-open" : "") + (open && st.glass ? " glassy" : "")}
           initial={false}
           animate={{
             borderBottomLeftRadius: r,
             borderBottomRightRadius: r,
             borderTopLeftRadius: floating ? r : 0,
             borderTopRightRadius: floating ? r : 0,
-            boxShadow: open || floating ? "0 22px 60px rgba(0,0,0,0.5)" : "0 0px 0px rgba(0,0,0,0)",
           }}
           transition={spring}
         >
@@ -331,13 +333,13 @@ export default function App() {
               key={layerKey}
               className="layer"
               style={{ width: w, height: h, marginLeft: -w / 2 }}
-              initial={{ opacity: 0, scale: 0.94, filter: blur }}
-              animate={{ opacity: 1, scale: 1, filter: "blur(0px)", transition: { duration: 0.28 * sp.fade, delay: (mode === "open" ? 0.07 : 0.04) * sp.fade } }}
-              exit={{ opacity: 0, scale: 0.96, filter: blur, transition: { duration: 0.14 * sp.fade } }}
+              initial={{ opacity: 0, scale: 0.94, ...blur }}
+              animate={{ opacity: 1, scale: 1, ...sharp, transition: { duration: 0.26 * sp.fade, delay: (mode === "open" ? 0.07 : 0.04) * sp.fade } }}
+              exit={{ opacity: 0, ...blur, transition: { duration: 0.1 * sp.fade } }}
             >
               {mode === "open" && <Panel />}
               {mode === "live" && <Live />}
-              {mode === "idle" && !st.minimal && <Idle />}
+              {mode === "idle" && !st.minimal && !compact && <Idle />}
               {mode === "hud" && notice && notice.kind !== "toast" && <Hud n={notice} />}
               {mode === "toast" && notice?.kind === "toast" && <ToastView t={notice} />}
             </motion.div>
