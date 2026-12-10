@@ -19,6 +19,8 @@ const ALLOWED_HOSTS: [&str; 6] = [
     "https://outlook.live.com/",
 ];
 
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+
 #[derive(serde::Serialize)]
 struct MonitorInfo {
     name: String,
@@ -97,6 +99,7 @@ fn show_settings(app: &AppHandle) {
         .transparent(true)
         .shadow(true)
         .center()
+        .additional_browser_args(BROWSER_ARGS)
         .build();
 }
 

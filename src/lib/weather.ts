@@ -39,13 +39,23 @@ export function describe(code: number) {
   return "Tormenta";
 }
 
+const cache = new Map<string, { at: number; w: Weather }>();
+
 export function useWeather(city: string) {
-  const [w, setW] = useState<Weather | null>(null);
+  const [w, setW] = useState<Weather | null>(cache.get(city)?.w ?? null);
   useEffect(() => {
     let alive = true;
-    const run = () => load(city).then((r) => alive && r && setW(r));
+    const run = (force = false) => {
+      const c = cache.get(city);
+      if (!force && c && Date.now() - c.at < 30 * 60_000) return setW(c.w);
+      load(city).then((r) => {
+        if (!r) return;
+        cache.set(city, { at: Date.now(), w: r });
+        if (alive) setW(r);
+      });
+    };
     run();
-    const id = setInterval(run, 30 * 60_000);
+    const id = setInterval(() => run(true), 30 * 60_000);
     return () => {
       alive = false;
       clearInterval(id);

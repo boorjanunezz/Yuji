@@ -6,7 +6,7 @@ export function closeNotch() {
   if (!ui.open) return;
   ui.setOpen(false);
   (document.activeElement as HTMLElement | null)?.blur();
-  void call("release_focus");
+  setTimeout(() => !useUi.getState().open && void call("release_focus"), 420);
 }
 
 export function shouldHoldOpen() {
