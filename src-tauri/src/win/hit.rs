@@ -8,10 +8,10 @@ use windows::Win32::Graphics::Gdi::{
     CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SelectObject, SetStretchBltMode, StretchBlt, BITMAPINFO,
     BITMAPINFOHEADER, BI_RGB, CAPTUREBLT, DIB_RGB_COLORS, HALFTONE, SRCCOPY, GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
 };
-use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN};
+use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_PRESENTATION_MODE};
 use windows::Win32::Foundation::RECT as WinRect;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindowRect, IsIconic, IsZoomed, SetForegroundWindow, SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
+    GetClassNameW, GetCursorPos, SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, GetForegroundWindow, GetWindowRect, IsIconic, IsZoomed, SetForegroundWindow, SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
 };
 
 const WIN_W: f64 = 820.0;
@@ -174,7 +174,7 @@ fn cover(me: isize, fg: isize) -> Option<Cover> {
 
 fn fullscreen_app() -> bool {
     unsafe { SHQueryUserNotificationState() }
-        .map(|s| s == QUNS_BUSY || s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE)
+        .map(|s| s == QUNS_PRESENTATION_MODE)
         .unwrap_or(false)
 }
 
@@ -214,10 +214,23 @@ pub fn start(window: WebviewWindow) {
                 }
                 if busy != hidden {
                     hidden = busy;
-                    let _ = if busy { window.hide() } else { window.show() };
+                    unsafe {
+                        let h = HWND(me as *mut _);
+                        if busy {
+                            let _ = ShowWindow(h, SW_HIDE);
+                        } else {
+                            let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
+                            let _ = SetWindowPos(h, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                        }
+                    }
                 }
             }
             if tick % 50 == 0 {
+                if !hidden {
+                    unsafe {
+                        let _ = SetWindowPos(HWND(me as *mut _), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                    }
+                }
                 if target(&window).is_some_and(|t| t != *GEO.lock().unwrap()) {
                     place(&window);
                 }
