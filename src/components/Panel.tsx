@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, CalendarDays, ClipboardList, Droplet, Inbox, LayoutGrid, Music2, ScanText, Settings2 } from "lucide-react";
+import { Bell, CalendarDays, ClipboardList, Droplet, Inbox, LayoutGrid, Music2, PawPrint, ScanText, Settings2 } from "lucide-react";
 import { useData } from "../lib/store";
 import { useSettings, type PageId } from "../lib/settings";
 import { useNow } from "../lib/hooks";
@@ -12,12 +12,14 @@ import { Clipboard } from "../views/Clipboard";
 import { Shelf } from "../views/Shelf";
 import { Water } from "../views/Water";
 import { Notifications } from "../views/Notifications";
+import { PetView } from "../views/Pet";
 
 export const PAGES: Record<PageId, { icon: typeof Music2; label: string; view: () => React.JSX.Element }> = {
   music: { icon: Music2, label: "Música", view: Music },
   today: { icon: CalendarDays, label: "Hoy", view: Today },
   widgets: { icon: LayoutGrid, label: "Widgets", view: Widgets },
   water: { icon: Droplet, label: "Agua", view: Water },
+  pet: { icon: PawPrint, label: "Mascota", view: PetView },
   notifications: { icon: Bell, label: "Avisos", view: Notifications },
   clipboard: { icon: ClipboardList, label: "Portapapeles", view: Clipboard },
   shelf: { icon: Inbox, label: "Bandeja", view: Shelf },

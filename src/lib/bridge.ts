@@ -14,6 +14,8 @@ export type Media = {
   durationMs: number;
   updatedAt: number;
   art: string | null;
+  shuffle?: boolean | null;
+  repeat?: number | null;
 };
 
 export type HudEvent =
@@ -43,14 +45,14 @@ type Handler = (payload: unknown) => void;
 const bus = new Map<string, Set<Handler>>();
 
 export function on<T>(event: string, handler: (payload: T) => void): () => void {
-  if (isTauri) {
-    const p = listen<T>(event, (e) => handler(e.payload));
-    return () => void p.then((f) => f());
-  }
   const set = bus.get(event) ?? new Set<Handler>();
   bus.set(event, set);
   set.add(handler as Handler);
-  return () => set.delete(handler as Handler);
+  const p = isTauri ? listen<T>(event, (e) => handler(e.payload)) : null;
+  return () => {
+    set.delete(handler as Handler);
+    void p?.then((f) => f());
+  };
 }
 
 export function emitLocal(event: string, payload: unknown) {

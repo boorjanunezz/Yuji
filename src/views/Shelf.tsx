@@ -1,5 +1,5 @@
-import { useRef } from "react";
-import { Inbox, Plus, X } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { ClipboardPaste, Inbox, Plus, X } from "lucide-react";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { startDrag } from "@crabnebula/tauri-plugin-drag";
@@ -14,6 +14,16 @@ export function Shelf() {
   const fileOver = useUi((s) => s.fileOver);
   const { removeShelf, clearShelf } = useData.getState();
   const down = useRef<{ x: number; y: number } | null>(null);
+  const paste = async () => {
+    const files = await call<string[]>("clip_files").catch(() => []);
+    if (files?.length) useData.getState().addShelf(files);
+    else useUi.getState().notify({ kind: "toast", icon: "copy", title: "No hay archivos copiados", detail: "Copia archivos en el Explorador (Ctrl+C)" }, 2200);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.ctrlKey && e.key.toLowerCase() === "v" && void paste();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const drag = async (f: ShelfItem) => {
     if (!isTauri) return;
@@ -31,6 +41,9 @@ export function Shelf() {
         <Inbox size={24} />
         <p>{fileOver ? "Suelta para guardar" : "Arrastra archivos aquí"}</p>
         <span>Déjalos un momento y luego arrástralos a donde quieras</span>
+        <button className="pill-btn shelf-paste" onClick={paste}>
+          <ClipboardPaste size={12} /> Pegar archivos copiados
+        </button>
       </div>
     );
 
@@ -71,6 +84,9 @@ export function Shelf() {
       </div>
       <div className="shelf-foot">
         <span>Arrastra para soltar · doble clic abre · clic derecho muestra la carpeta</span>
+        <button className="ghost-txt" onClick={paste}>
+          Pegar
+        </button>
         <button className="ghost-txt" onClick={clearShelf}>
           Vaciar
         </button>

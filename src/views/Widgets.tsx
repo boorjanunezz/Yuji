@@ -1,7 +1,11 @@
 import { useState } from "react";
-import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSun, MapPin, Moon, Pause, Play, Plug, Plus, RotateCcw, Snowflake, Sun, Zap } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import {
+  BatteryMedium, CalendarRange, Check, Clock, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSun, Droplet, Ellipsis, Globe, Hourglass,
+  MapPin, Moon, MoonStar, Pause, Pencil, Play, Plug, Plus, RotateCcw, Snowflake, StickyNote, Sun, Timer, X, Zap,
+} from "lucide-react";
 import { useData, useUi, todayKey, waterToday } from "../lib/store";
-import { cityName, useSettings, type WidgetId } from "../lib/settings";
+import { CITIES, cityName, useSettings, type WidgetId } from "../lib/settings";
 import { describe, useWeather } from "../lib/weather";
 import { fmtClock, useNow } from "../lib/hooks";
 import { liters } from "./Water";
@@ -15,15 +19,79 @@ const WIDGETS: Record<WidgetId, () => React.JSX.Element> = {
   moon: MoonCard,
   countdown: CountdownCard,
   week: WeekCard,
+  notes: NotesCard,
+  timer: TimerCard,
+};
+
+const META: Record<WidgetId, { label: string; icon: typeof Cloud }> = {
+  weather: { label: "Tiempo", icon: CloudSun },
+  pomodoro: { label: "Pomodoro", icon: Timer },
+  timer: { label: "Timer", icon: Hourglass },
+  notes: { label: "Notas", icon: StickyNote },
+  water: { label: "Agua", icon: Droplet },
+  battery: { label: "Batería", icon: BatteryMedium },
+  worldclock: { label: "Relojes", icon: Globe },
+  moon: { label: "Luna", icon: MoonStar },
+  countdown: { label: "Días para…", icon: CalendarRange },
+  week: { label: "Semana", icon: Clock },
 };
 
 export function Widgets() {
   const slots = useSettings((s) => s.widgets);
+  const set = useSettings((s) => s.set);
+  const [picking, setPicking] = useState<number | null>(null);
   return (
     <div className="widgets">
       {slots.map((id, i) => {
         const W = WIDGETS[id] ?? WeatherCard;
-        return <W key={i} />;
+        return (
+          <div key={i} className="wslot">
+            <W />
+            <button className="swap" onClick={() => setPicking(picking === i ? null : i)} title="Cambiar widget">
+              <Ellipsis size={14} />
+            </button>
+            <AnimatePresence>
+              {picking === i && (
+                <motion.div
+                  className="picker"
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.14 }}
+                >
+                  <div className="picker-head">
+                    <span>Cambiar widget</span>
+                    <button onClick={() => setPicking(null)}>
+                      <X size={13} />
+                    </button>
+                  </div>
+                  <div className="picker-grid">
+                    {(Object.keys(META) as WidgetId[]).map((w) => {
+                      const M = META[w];
+                      return (
+                        <button
+                          key={w}
+                          className={w === id ? "on" : ""}
+                          onClick={() => {
+                            const next = [...slots];
+                            const j = next.indexOf(w);
+                            if (j >= 0) next[j] = id;
+                            next[i] = w;
+                            set({ widgets: next });
+                            setPicking(null);
+                          }}
+                        >
+                          <M.icon size={15} />
+                          <span>{M.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        );
       })}
     </div>
   );
@@ -45,10 +113,37 @@ function WeatherCard() {
   const set = useSettings((s) => s.set);
   const w = useWeather(city);
   const [edit, setEdit] = useState(false);
+  const [hourly, setHourly] = useState(false);
   const Icon = w ? weatherIcon(w.code, w.day) : Cloud;
 
+  if (hourly && w?.hours.length)
+    return (
+      <div className="card weather" onClick={() => setHourly(false)}>
+        <div className="card-top">
+          <span className="city">
+            <MapPin size={11} strokeWidth={2.6} />
+            {w.city}
+          </span>
+          <span>Próximas horas</span>
+        </div>
+        <div className="hours">
+          {w.hours.map((h) => {
+            const I = weatherIcon(h.code, h.day);
+            return (
+              <div key={h.h}>
+                <span>{h.h}h</span>
+                <I size={16} />
+                <b>{Math.round(h.temp)}°</b>
+              </div>
+            );
+          })}
+        </div>
+        <div className="card-foot sub">Toca para volver</div>
+      </div>
+    );
+
   return (
-    <div className="card weather">
+    <div className="card weather" onClick={(e) => !edit && (e.target as HTMLElement).closest(".city") === null && setHourly(true)}>
       <div className="card-top">
         {edit ? (
           <input
@@ -191,16 +286,26 @@ function offsetLabel(tz: string, now: Date) {
 function WorldClockCard() {
   const a = useSettings((s) => s.clockA);
   const b = useSettings((s) => s.clockB);
+  const set = useSettings((s) => s.set);
   const now = new Date(useNow(15_000));
   return (
     <div className="card wclock">
       <div className="card-top">
         <span>Reloj mundial</span>
       </div>
-      {[a, b].map((tz) => (
-        <div key={tz} className="wc-row">
+      {[a, b].map((tz, i) => (
+        <div key={i} className="wc-row">
           <div>
-            <div className="wc-city">{cityName(tz)}</div>
+            <label className="wc-city pick">
+              {cityName(tz)}
+              <select value={tz} onChange={(e) => set(i === 0 ? { clockA: e.target.value } : { clockB: e.target.value })}>
+                {CITIES.map((c) => (
+                  <option key={c.tz} value={c.tz}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
             <div className="sub">{offsetLabel(tz, now)}</div>
           </div>
           <span className="wc-time">{now.toLocaleTimeString("es-ES", { timeZone: tz, hour: "2-digit", minute: "2-digit" })}</span>
@@ -256,13 +361,31 @@ function MoonCard() {
 function CountdownCard() {
   const name = useSettings((s) => s.countdownName);
   const date = useSettings((s) => s.countdownDate);
+  const set = useSettings((s) => s.set);
+  const [edit, setEdit] = useState(false);
   const [y, m, d] = date.split("-").map(Number);
+  if (edit)
+    return (
+      <div className="card countdown edit">
+        <div className="card-top">
+          <span>Cuenta atrás</span>
+          <button className="round sm" onClick={() => setEdit(false)}>
+            <Check size={13} strokeWidth={2.6} />
+          </button>
+        </div>
+        <input className="field slim" defaultValue={name} placeholder="Nombre" onChange={(e) => set({ countdownName: e.target.value })} />
+        <input className="field slim" type="date" defaultValue={date} onChange={(e) => e.target.value && set({ countdownDate: e.target.value })} />
+      </div>
+    );
   const today = new Date(new Date().setHours(0, 0, 0, 0));
   const days = Math.round((new Date(y, m - 1, d).getTime() - today.getTime()) / 86_400_000);
   return (
     <div className="card countdown">
       <div className="card-top">
         <span>Cuenta atrás</span>
+        <button className="round sm ghost" onClick={() => setEdit(true)} title="Editar">
+          <Pencil size={12} />
+        </button>
       </div>
       <div className="big">
         {Math.abs(days)}
@@ -283,7 +406,7 @@ function WeekCard() {
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() - weekStart + 7) % 7));
   const days = Array.from({ length: 7 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
-  const pending = tasks.filter((t) => !t.done && t.day <= todayKey());
+  const pending = tasks.filter((t) => !t.done && t.day <= todayKey() && (!t.due || t.due <= todayKey()));
   const hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const nextTask = pending.filter((t) => t.time && t.time >= hm).sort((a, b) => a.time!.localeCompare(b.time!))[0];
   const nextEvent = events.find((e) => !e.allDay && e.start > Date.now() && new Date(e.start).toDateString() === now.toDateString());
@@ -294,7 +417,7 @@ function WeekCard() {
         ? `${nextTask.text}, ${nextTask.time}`
         : null;
   return (
-    <div className="card weekw">
+    <div className="card weekw clickable" onClick={() => useData.getState().setTab("today")}>
       <div className="card-top">
         <span>Esta semana</span>
       </div>
@@ -310,6 +433,73 @@ function WeekCard() {
         <div>{pending.length ? `${pending.length} ${pending.length === 1 ? "tarea" : "tareas"} hoy` : "Día despejado"}</div>
         <div className="sub">{next ? `Siguiente: ${next}` : " "}</div>
       </div>
+    </div>
+  );
+}
+
+function NotesCard() {
+  const notes = useData((s) => s.notes);
+  const setNotes = useData((s) => s.setNotes);
+  return (
+    <div className="card notes">
+      <div className="card-top">
+        <span style={{ color: "var(--yellow, #ffd60a)" }}>Notas</span>
+      </div>
+      <textarea value={notes} placeholder="Escribe algo…" spellCheck={false} onChange={(e) => setNotes(e.target.value)} />
+    </div>
+  );
+}
+
+const PRESETS = [1, 5, 10, 25];
+
+function TimerCard() {
+  const t = useUi((s) => s.timer);
+  const { timerStart, timerStop } = useUi.getState();
+  const [mins, setMins] = useState(5);
+  const R = 34;
+  const C = 2 * Math.PI * R;
+  const running = t.endsAt > 0;
+  const progress = running ? 1 - t.left / t.total : 0;
+  return (
+    <div className="card pomo timer">
+      <div className="card-top">
+        <span style={{ color: "var(--cyan)" }}>Temporizador</span>
+      </div>
+      <div className="ring">
+        <svg viewBox="0 0 80 80">
+          <circle cx="40" cy="40" r={R} className="ring-bg" />
+          <circle cx="40" cy="40" r={R} className="ring-fg" style={{ stroke: "var(--cyan)", strokeDasharray: C, strokeDashoffset: C * progress }} />
+        </svg>
+        {running ? (
+          <span>{fmtClock(t.left)}</span>
+        ) : (
+          <span className="tmin" onWheel={(e) => setMins(Math.max(1, Math.min(180, mins - Math.sign(e.deltaY))))}>
+            {mins}
+            <small>min</small>
+          </span>
+        )}
+      </div>
+      {running ? (
+        <div className="pomo-btns">
+          <button className="round" onClick={timerStop} title="Parar">
+            <X size={14} strokeWidth={2.6} />
+          </button>
+          <button className="round" onClick={() => timerStart(t.left + 60_000)} title="+1 min">
+            <Plus size={14} strokeWidth={2.6} />
+          </button>
+        </div>
+      ) : (
+        <div className="presets">
+          {PRESETS.map((p) => (
+            <button key={p} className={p === mins ? "on" : ""} onClick={() => setMins(p)} onDoubleClick={() => timerStart(p * 60_000)}>
+              {p}
+            </button>
+          ))}
+          <button className="go" onClick={() => timerStart(mins * 60_000)}>
+            <Play size={12} fill="currentColor" strokeWidth={0} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

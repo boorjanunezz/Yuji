@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
-import { useLayoutEffect, useRef, useState } from "react";
-import { Music2, Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Music2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume, Volume1, Volume2, VolumeX } from "lucide-react";
 import { call } from "../lib/bridge";
 import { useUi } from "../lib/store";
 import { useSettings } from "../lib/settings";
@@ -30,6 +30,10 @@ export function Music() {
     void call("media_command", { action });
     if (action === "toggle") setMedia({ ...m, playing: !m.playing, positionMs: pos, updatedAt: Date.now() });
   };
+  const mode = (p: { shuffle?: boolean; repeat?: number }) => {
+    void call("media_mode", p);
+    setMedia({ ...m, ...p });
+  };
   const seek = (ms: number) => {
     void call("media_seek", { ms });
     setMedia({ ...m, positionMs: ms, updatedAt: Date.now() });
@@ -56,6 +60,14 @@ export function Music() {
         </div>
         <Scrubber pos={pos} dur={m.durationMs} onSeek={seek} />
         <div className="controls">
+          <button
+            className={"ctl sm" + (m.shuffle ? " on" : "")}
+            disabled={m.shuffle == null}
+            onClick={() => mode({ shuffle: !m.shuffle })}
+            title="Aleatorio"
+          >
+            <Shuffle size={15} strokeWidth={2.4} />
+          </button>
           <button className="ctl" onClick={() => cmd("prev")}>
             <SkipBack size={20} fill="currentColor" />
           </button>
@@ -65,9 +77,56 @@ export function Music() {
           <button className="ctl" onClick={() => cmd("next")}>
             <SkipForward size={20} fill="currentColor" />
           </button>
+          <button
+            className={"ctl sm" + (m.repeat ? " on" : "")}
+            disabled={m.repeat == null}
+            onClick={() => mode({ repeat: m.repeat === 2 ? 1 : m.repeat === 1 ? 0 : 2 })}
+            title="Repetir"
+          >
+            {m.repeat === 1 ? <Repeat1 size={15} strokeWidth={2.4} /> : <Repeat size={15} strokeWidth={2.4} />}
+          </button>
         </div>
+        <VolumeBar />
       </div>
       {lines?.length ? <Lyrics lines={lines} pos={pos + offset} /> : null}
+    </div>
+  );
+}
+
+function VolumeBar() {
+  const vol = useUi((s) => s.volume);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    call<[number, boolean]>("volume_get").then((r) => r && useUi.getState().set({ volume: { value: r[0], muted: r[1] } }));
+  }, []);
+  const apply = (value: number, muted = vol.muted && value === vol.value) => {
+    useUi.getState().set({ volume: { value, muted } });
+    void call("volume_set", { value, muted });
+  };
+  const fromPointer = (e: React.PointerEvent) => {
+    const r = ref.current!.getBoundingClientRect();
+    apply(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), false);
+  };
+  const v = vol.muted ? 0 : vol.value;
+  const Icon = vol.muted || v === 0 ? VolumeX : v < 0.34 ? Volume : v < 0.67 ? Volume1 : Volume2;
+  return (
+    <div className="vol">
+      <button className="vol-ic" onClick={() => apply(vol.value, !vol.muted)}>
+        <Icon size={15} strokeWidth={2.3} />
+      </button>
+      <div
+        className="vol-bar"
+        ref={ref}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          fromPointer(e);
+        }}
+        onPointerMove={(e) => e.buttons === 1 && fromPointer(e)}
+        onWheel={(e) => apply(Math.min(1, Math.max(0, vol.value - Math.sign(e.deltaY) * 0.04)), false)}
+      >
+        <div className="fill" style={{ width: `${v * 100}%` }} />
+      </div>
+      <span className="vol-n">{Math.round(v * 100)}</span>
     </div>
   );
 }

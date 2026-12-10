@@ -25,6 +25,8 @@ pub struct MediaState {
     duration_ms: i64,
     updated_at: i64,
     art: Option<String>,
+    shuffle: Option<bool>,
+    repeat: Option<i32>,
 }
 
 pub enum Cmd {
@@ -32,6 +34,8 @@ pub enum Cmd {
     Next,
     Prev,
     Seek(i64),
+    Shuffle(bool),
+    Repeat(i32),
 }
 
 static STATE: Mutex<Option<MediaState>> = Mutex::new(None);
@@ -73,7 +77,10 @@ fn read(mgr: &Manager, c: &mut Cache) -> windows::core::Result<MediaState> {
     let title = props.Title()?.to_string();
     let artist = props.Artist()?.to_string();
     let album = props.AlbumTitle()?.to_string();
-    let playing = s.GetPlaybackInfo()?.PlaybackStatus()? == Status::Playing;
+    let info = s.GetPlaybackInfo()?;
+    let playing = info.PlaybackStatus()? == Status::Playing;
+    let shuffle = info.IsShuffleActive().and_then(|r| r.Value()).ok();
+    let repeat = info.AutoRepeatMode().and_then(|r| r.Value()).ok().map(|m| m.0);
     let tl = s.GetTimelineProperties()?;
     let start = tl.StartTime()?.Duration / 10_000;
     let pos = tl.Position()?.Duration / 10_000;
@@ -106,6 +113,8 @@ fn read(mgr: &Manager, c: &mut Cache) -> windows::core::Result<MediaState> {
         duration_ms: (end - start).max(0),
         updated_at: c.stamp,
         art: c.art.clone(),
+        shuffle,
+        repeat,
     })
 }
 
@@ -116,6 +125,8 @@ fn run(mgr: &Manager, cmd: Cmd) {
         Cmd::Next => s.TrySkipNextAsync().and_then(|o| o.get()),
         Cmd::Prev => s.TrySkipPreviousAsync().and_then(|o| o.get()),
         Cmd::Seek(ms) => s.TryChangePlaybackPositionAsync(ms * 10_000).and_then(|o| o.get()),
+        Cmd::Shuffle(on) => s.TryChangeShuffleActiveAsync(on).and_then(|o| o.get()),
+        Cmd::Repeat(m) => s.TryChangeAutoRepeatModeAsync(windows::Media::MediaPlaybackAutoRepeatMode(m)).and_then(|o| o.get()),
     };
 }
 

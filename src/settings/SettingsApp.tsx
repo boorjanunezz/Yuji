@@ -323,6 +323,8 @@ const WIDGET_INFO: Record<WidgetId, string> = {
   moon: "Luna",
   countdown: "Cuenta atrás",
   week: "Esta semana",
+  notes: "Notas",
+  timer: "Temporizador",
 };
 
 function cycle(tz: string, d: number) {

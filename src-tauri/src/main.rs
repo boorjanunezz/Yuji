@@ -140,6 +140,34 @@ fn media_seek(ms: i64) {
 }
 
 #[tauri::command]
+fn media_mode(shuffle: Option<bool>, repeat: Option<i32>) {
+    if let Some(s) = shuffle {
+        win::media::send(win::media::Cmd::Shuffle(s));
+    }
+    if let Some(r) = repeat {
+        win::media::send(win::media::Cmd::Repeat(r));
+    }
+}
+
+#[tauri::command]
+async fn volume_get() -> (f32, bool) {
+    tauri::async_runtime::spawn_blocking(win::system::volume_get).await.unwrap_or((0.0, false))
+}
+
+#[tauri::command]
+async fn volume_set(value: f32, muted: Option<bool>) {
+    let _ = tauri::async_runtime::spawn_blocking(move || win::system::volume_set(value, muted)).await;
+}
+
+#[tauri::command]
+fn clip_files() -> Vec<String> {
+    arboard::Clipboard::new()
+        .and_then(|mut c| c.get().file_list())
+        .map(|l| l.into_iter().map(|p| p.to_string_lossy().into_owned()).collect())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
 fn battery() -> win::system::Battery {
     win::system::battery()
 }
@@ -234,6 +262,10 @@ fn main() {
             media_state,
             media_command,
             media_seek,
+            media_mode,
+            clip_files,
+            volume_get,
+            volume_set,
             battery,
             clip_set,
             ocr_snip,

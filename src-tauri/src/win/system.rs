@@ -115,6 +115,27 @@ fn endpoint() -> windows::core::Result<IAudioEndpointVolume> {
     }
 }
 
+pub fn volume_get() -> (f32, bool) {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+    }
+    endpoint()
+        .map(|e| unsafe { (e.GetMasterVolumeLevelScalar().unwrap_or(0.0), e.GetMute().map(|b| b.as_bool()).unwrap_or(false)) })
+        .unwrap_or((0.0, false))
+}
+
+pub fn volume_set(v: f32, muted: Option<bool>) {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        if let Ok(e) = endpoint() {
+            let _ = e.SetMasterVolumeLevelScalar(v.clamp(0.0, 1.0), std::ptr::null());
+            if let Some(m) = muted {
+                let _ = e.SetMute(m, std::ptr::null());
+            }
+        }
+    }
+}
+
 fn watch_volume() {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);

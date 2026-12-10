@@ -1,13 +1,14 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { call, isTauri } from "../lib/bridge";
+import { useUi } from "../lib/store";
 
 type Rect = { w: number; h: number; top: number; scale: number };
 
 export function Glass({ open, tint, rect }: { open: boolean; tint: number; rect: Rect }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
     const c = ref.current!;
     if (!isTauri) {
       c.width = 70;
@@ -19,9 +20,13 @@ export function Glass({ open, tint, rect }: { open: boolean; tint: number; rect:
       grad.addColorStop(1, "#e8c49c");
       g.fillStyle = grad;
       g.fillRect(0, 0, 70, 30);
+      setReady(true);
+      useUi.setState({ glassReady: true });
       return;
     }
     let alive = true;
+    const grab = () => {
+    if (document.hidden) return;
     const layoutW = window.innerWidth / rect.scale;
     call<ArrayBuffer>("capture_behind", {
       x: ((layoutW - rect.w) / 2) * rect.scale,
@@ -43,14 +48,20 @@ export function Glass({ open, tint, rect }: { open: boolean; tint: number; rect:
       const g = c.getContext("2d")!;
       g.filter = "blur(7px) saturate(1.7)";
       g.drawImage(src, -pad, -pad, w + pad * 4, h + pad * 4);
+      setReady(true);
+      useUi.setState({ glassReady: true });
     });
+    };
+    grab();
+    const id = open ? 0 : window.setInterval(grab, 2500);
     return () => {
       alive = false;
+      clearInterval(id);
     };
-  }, [open]);
+  }, [open, rect.scale, rect.top]);
 
   return (
-    <div className={"glass" + (open ? " on" : "")} style={{ width: rect.w, height: rect.h, marginLeft: -rect.w / 2 }}>
+    <div className={"glass" + (ready ? " on" : "")} style={{ width: rect.w, height: rect.h, marginLeft: -rect.w / 2 }}>
       <canvas ref={ref} />
       <div className="tint" style={{ background: `rgba(18,18,20,${0.22 + (tint / 100) * 0.72})` }} />
     </div>

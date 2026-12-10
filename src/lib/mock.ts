@@ -15,6 +15,8 @@ export const demoMedia: Media = {
   playing: true,
   positionMs: 58_000,
   durationMs: 254_000,
+  shuffle: false,
+  repeat: 0,
   updatedAt: Date.now(),
   art,
 };
@@ -39,6 +41,10 @@ export async function mockCall(cmd: string, args?: Record<string, unknown>): Pro
     case "media_command":
       if (args?.action === "toggle") playing = !playing;
       return;
+    case "clip_files":
+      return [];
+    case "volume_get":
+      return [0.62, false];
     case "battery":
       return { hasBattery: true, percent: 82, charging: false, plugged: false, secsLeft: 11_520 } satisfies Battery;
     case "ocr_snip":

@@ -52,7 +52,7 @@ function setHover(inside: boolean) {
   hovering = inside;
   clearTimeout(hoverTimer);
   const ui = useUi.getState();
-  if (inside && !ui.open && S().openOn === "hover") hoverTimer = window.setTimeout(() => useUi.getState().setOpen(true), 110);
+  if (inside && !ui.open && S().openOn === "hover" && !ui.compact) hoverTimer = window.setTimeout(() => useUi.getState().setOpen(true), 110);
   if (!inside && ui.open) hoverTimer = window.setTimeout(() => !hovering && !shouldHoldOpen() && closeNotch(), 160);
 }
 
@@ -96,7 +96,7 @@ function checkReminders() {
   const time = hm(now);
   const today = todayKey(now);
   for (const t of data.tasks) {
-    if (t.done || t.day > today) continue;
+    if (t.done || t.day > today || (t.due && t.due !== today)) continue;
     const snooze = () => data.patchTask(t.id, { snoozeUntil: Date.now() + s.snoozeMin * 60_000 });
     const action = { label: `+${s.snoozeMin} min`, run: snooze };
     if (t.snoozeUntil && Date.now() >= t.snoozeUntil) {
@@ -133,7 +133,10 @@ function useBackend() {
     call<Media>("media_state").then((m) => m && ui().setMedia(m));
     const offs = [
       on<Media>("media", (m) => ui().setMedia(m)),
-      on<HudEvent>("hud", (n) => S().hud[n.kind] && ui().notify(n, 1500)),
+      on<HudEvent>("hud", (n) => {
+        if (n.kind === "volume") ui().set({ volume: { value: n.value, muted: n.muted } });
+        if (S().hud[n.kind] && !ui().open) ui().notify(n, 1500);
+      }),
       on<Popup>("popup", (p) => {
         const t = popupToast(p);
         if (t) ui().notify(t, 3500);
@@ -236,7 +239,7 @@ function useDemo() {
     if (q.get("live") === "0") ui.setMedia({ ...ui.media, has: false, playing: false });
     if (q.get("seed")) {
       const d = useData.getState();
-      if (!d.tasks.length) ["Planificar el sprint 09:00-10:00", "Llamada con el equipo 13:30", "Regar las plantas"].forEach(d.addTask);
+      if (!d.tasks.length) ["Planificar el sprint 09:00-10:00", "Llamada con el equipo 13:30", "Regar las plantas"].forEach((t) => d.addTask(t));
       if (!d.clips.length) ["https://github.com/tauri-apps/tauri", "Reunión movida al jueves a las 16:00, sala Atlas", "ssh deploy@10.0.4.12", "Gracias por todo, ¡nos vemos pronto!", "#ff9f0a"].forEach(d.addClip);
       if (!d.shelf.length) d.addShelf(["C:\\Users\\me\\Desktop\\informe-q4.pdf", "C:\\Users\\me\\Downloads\\boceto.fig", "C:\\Users\\me\\Pictures\\notas.txt"]);
       if (!waterToday(d.water)) d.drink(1250);
@@ -264,6 +267,7 @@ export default function App() {
   const pomoRunning = useUi((s) => s.pomo.running);
   const ocrBusy = useUi((s) => s.ocrBusy);
   const compact = useUi((s) => s.compact);
+  const glassy = useUi((s) => s.glassReady) && st.glass;
   useBackend();
   useDemo();
   useCalendar(st.icalUrl);
@@ -302,7 +306,7 @@ export default function App() {
   return (
     <div className={"stage" + (floating ? " floating" : "")} style={{ paddingTop: top }}>
       <motion.div
-        className="notch"
+        className={"notch" + (glassy ? " glassy" : "")}
         initial={false}
         animate={{ width: w, height: h }}
         transition={spring}
@@ -310,14 +314,14 @@ export default function App() {
         onMouseLeave={() => !isTauri && setHover(false)}
         onClick={() => !open && mode !== "toast" && useUi.getState().setOpen(true)}
       >
-        {!floating && (
+        {!floating && !glassy && (
           <>
             <i className="shoulder l" />
             <i className="shoulder r" />
           </>
         )}
         <motion.div
-          className={"island" + (open ? " is-open" : "") + (open && st.glass ? " glassy" : "")}
+          className={"island" + (open ? " is-open" : "") + (glassy ? " glassy" : "")}
           initial={false}
           animate={{
             borderBottomLeftRadius: r,

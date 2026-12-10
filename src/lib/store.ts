@@ -12,6 +12,7 @@ export type Task = {
   end?: string;
   done: boolean;
   day: string;
+  due?: string;
   notified?: boolean;
   notifiedEnd?: boolean;
   snoozeUntil?: number;
@@ -45,8 +46,10 @@ type Data = {
   shelf: ShelfItem[];
   water: { day: string; ml: number };
   events: CalEvent[];
+  notes: string;
+  setNotes: (notes: string) => void;
   setTab: (t: Tab) => void;
-  addTask: (raw: string) => void;
+  addTask: (raw: string, due?: string) => void;
   toggleTask: (id: string) => void;
   removeTask: (id: string) => void;
   patchTask: (id: string, p: Partial<Task>) => void;
@@ -71,14 +74,16 @@ export const useData = create<Data>()(
       shelf: [],
       water: { day: todayKey(), ml: 0 },
       events: [],
+      notes: "",
+      setNotes: (notes) => set({ notes }),
       setTab: (tab) => set({ tab }),
-      addTask: (raw) => {
+      addTask: (raw, due) => {
         const m = raw.match(RANGE);
         const time = m ? hhmm(m[1], m[2]) : undefined;
         const end = m?.[3] ? hhmm(m[3], m[4]) : undefined;
         const text = (m ? raw.replace(m[0], "") : raw).replace(/\s{2,}/g, " ").trim();
         if (!text) return;
-        set((s) => ({ tasks: [...s.tasks, { id: uid(), text, time, end, done: false, day: todayKey() }] }));
+        set((s) => ({ tasks: [...s.tasks, { id: uid(), text, time, end, done: false, day: todayKey(), due }] }));
       },
       toggleTask: (id) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, done: !t.done, day: todayKey() } : t)) })),
       removeTask: (id) => set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) })),
@@ -140,6 +145,8 @@ type Phase = "focus" | "break";
 type Ui = {
   open: boolean;
   compact: boolean;
+  glassReady: boolean;
+  volume: { value: number; muted: boolean };
   notice: Notice | null;
   ocrBusy: boolean;
   draggingOut: boolean;
@@ -155,6 +162,9 @@ type Ui = {
   pomoToggle: () => void;
   pomoReset: () => void;
   pomoTick: () => void;
+  timer: { endsAt: number; total: number; left: number };
+  timerStart: (ms: number) => void;
+  timerStop: () => void;
 };
 
 const blankMedia: Media = { has: false, title: "", artist: "", album: "", playing: false, positionMs: 0, durationMs: 0, updatedAt: 0, art: null };
@@ -164,6 +174,8 @@ let noticeTimer: number | undefined;
 export const useUi = create<Ui>()((set, get) => ({
   open: false,
   compact: false,
+  glassReady: false,
+  volume: { value: 0.5, muted: false },
   notice: null,
   ocrBusy: false,
   draggingOut: false,
@@ -185,7 +197,20 @@ export const useUi = create<Ui>()((set, get) => ({
     set({ pomo: p.running ? { ...p, running: false, left: Math.max(0, p.endsAt - Date.now()) } : { ...p, running: true, endsAt: Date.now() + p.left } });
   },
   pomoReset: () => set({ pomo: { phase: "focus", running: false, endsAt: 0, left: phaseMs("focus"), rounds: get().pomo.rounds } }),
+  timer: { endsAt: 0, total: 0, left: 0 },
+  timerStart: (ms) => set({ timer: { endsAt: Date.now() + ms, total: ms, left: ms } }),
+  timerStop: () => set({ timer: { endsAt: 0, total: 0, left: 0 } }),
   pomoTick: () => {
+    const t = get().timer;
+    if (t.endsAt) {
+      const left = t.endsAt - Date.now();
+      if (left > 0) set({ timer: { ...t, left } });
+      else {
+        set({ timer: { endsAt: 0, total: 0, left: 0 } });
+        chime("done");
+        get().notify({ kind: "toast", icon: "timer", title: "Tiempo", detail: `Temporizador de ${Math.round(t.total / 60_000)} min`, action: { label: "+1 min", run: () => get().timerStart(60_000) } }, 8000);
+      }
+    }
     const p = get().pomo;
     if (!p.running) return;
     const left = p.endsAt - Date.now();

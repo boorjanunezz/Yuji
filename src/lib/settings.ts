@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-export type PageId = "music" | "today" | "widgets" | "water" | "notifications" | "clipboard" | "shelf";
-export type WidgetId = "weather" | "pomodoro" | "battery" | "water" | "worldclock" | "moon" | "countdown" | "week";
+export type PageId = "music" | "today" | "widgets" | "water" | "pet" | "notifications" | "clipboard" | "shelf";
+export type WidgetId = "weather" | "pomodoro" | "battery" | "water" | "worldclock" | "moon" | "countdown" | "week" | "notes" | "timer";
 export type HudKey = "volume" | "brightness" | "caps" | "battery" | "wifi" | "bluetooth";
 
 export type Settings = {
@@ -53,13 +53,13 @@ export type Settings = {
 export const DEFAULTS: Settings = {
   size: "auto",
   minimal: false,
-  mascot: false,
+  mascot: true,
   clock: true,
   sounds: true,
   hideFullscreen: true,
   ring: "auto",
   monitor: null,
-  pages: (["music", "today", "widgets", "water", "notifications", "clipboard", "shelf"] as PageId[]).map((id) => ({ id, on: true })),
+  pages: (["music", "today", "widgets", "water", "pet", "notifications", "clipboard", "shelf"] as PageId[]).map((id) => ({ id, on: true })),
   style: "classic",
   glass: false,
   glassTint: 40,

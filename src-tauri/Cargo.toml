@@ -29,6 +29,7 @@ windows = { version = "0.61", features = [
   "Devices_Enumeration",
   "Foundation",
   "Foundation_Collections",
+  "Media",
   "Media_Control",
   "Media_Ocr",
   "Networking_Connectivity",
