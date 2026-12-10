@@ -59,11 +59,11 @@ button {
 }
 .shoulder.l {
   left: -10px;
-  background: radial-gradient(circle at 0 100%, transparent 9.5px, #000 10px);
+  background: radial-gradient(circle at 0 100%, transparent 9.5px, var(--sh, #000) 10px);
 }
 .shoulder.r {
   right: -10px;
-  background: radial-gradient(circle at 100% 100%, transparent 9.5px, #000 10px);
+  background: radial-gradient(circle at 100% 100%, transparent 9.5px, var(--sh, #000) 10px);
 }
 
 .island {
@@ -1267,7 +1267,7 @@ main {
 .idle {
   height: 100%;
   box-sizing: border-box;
-  padding: 0 13px 0 11px;
+  padding: 0 17px 1px 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;

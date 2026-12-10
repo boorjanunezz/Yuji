@@ -32,7 +32,7 @@ function sizeFor(mode: Mode): Size {
       return { w: 440, h: 46, r: floating ? 23 : 21 };
     default:
       if (s.minimal || useUi.getState().compact) return { w: 150, h: 26, r: floating ? 13 : 10 };
-      return { w: s.clock || s.mascot ? 214 : 190, h: 32, r: floating ? 16 : 12 };
+      return { w: s.clock || s.mascot ? 236 : 200, h: 32, r: floating ? 16 : 13 };
   }
 }
 
@@ -307,6 +307,7 @@ export default function App() {
     <div className={"stage" + (floating ? " floating" : "")} style={{ paddingTop: top }}>
       <motion.div
         className={"notch" + (glassy ? " glassy" : "")}
+        style={glassy ? ({ "--sh": `rgba(18,18,20,${0.22 + (st.glassTint / 100) * 0.72})` } as React.CSSProperties) : undefined}
         initial={false}
         animate={{ width: w, height: h }}
         transition={spring}
@@ -314,7 +315,7 @@ export default function App() {
         onMouseLeave={() => !isTauri && setHover(false)}
         onClick={() => !open && mode !== "toast" && useUi.getState().setOpen(true)}
       >
-        {!floating && !glassy && (
+        {!floating && (
           <>
             <i className="shoulder l" />
             <i className="shoulder r" />
