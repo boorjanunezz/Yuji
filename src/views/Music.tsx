@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Music2, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { call } from "../lib/bridge";
 import { useUi } from "../lib/store";
+import { useSettings } from "../lib/settings";
 import { fmtTime, mediaPosition, useAccent, useNow } from "../lib/hooks";
 import { useLyrics, type Line } from "../lib/lyrics";
 
@@ -11,7 +12,9 @@ export function Music() {
   const setMedia = useUi((s) => s.setMedia);
   const now = useNow(250, m.playing);
   const pos = mediaPosition(m, now);
-  const lines = useLyrics(m);
+  const showLyrics = useSettings((s) => s.lyrics);
+  const offset = useSettings((s) => s.lyricsOffset);
+  const lines = useLyrics(m, showLyrics);
   const accent = useAccent(m.art);
 
   if (!m.has)
@@ -64,7 +67,7 @@ export function Music() {
           </button>
         </div>
       </div>
-      {lines?.length ? <Lyrics lines={lines} pos={pos} /> : null}
+      {lines?.length ? <Lyrics lines={lines} pos={pos + offset} /> : null}
     </div>
   );
 }
@@ -95,7 +98,7 @@ function Scrubber({ pos, dur, onSeek }: { pos: number; dur: number; onSeek: (ms:
 
 function Lyrics({ lines, pos }: { lines: Line[]; pos: number }) {
   let idx = -1;
-  for (let i = 0; i < lines.length && lines[i].t <= pos + 300; i++) idx = i;
+  for (let i = 0; i < lines.length && lines[i].t <= pos; i++) idx = i;
   const box = useRef<HTMLDivElement>(null);
   const [y, setY] = useState(0);
   useLayoutEffect(() => {

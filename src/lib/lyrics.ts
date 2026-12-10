@@ -48,8 +48,8 @@ async function load(m: Media): Promise<Line[] | null> {
   return null;
 }
 
-export function useLyrics(m: Media) {
-  const key = m.has ? `${m.artist}\n${m.title}` : "";
+export function useLyrics(m: Media, enabled = true) {
+  const key = m.has && enabled ? `${m.artist}\n${m.title}` : "";
   const [lines, setLines] = useState<Line[] | null>(() => cache.get(key) ?? null);
   useEffect(() => {
     if (!key) return setLines(null);

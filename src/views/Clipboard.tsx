@@ -3,7 +3,7 @@ import { ClipboardList, Pin, Search } from "lucide-react";
 import { useData } from "../lib/store";
 import { copyText } from "../lib/actions";
 
-const ago = (t: number) => {
+export const ago = (t: number) => {
   const m = Math.floor((Date.now() - t) / 60_000);
   if (m < 1) return "ahora";
   if (m < 60) return `hace ${m} min`;

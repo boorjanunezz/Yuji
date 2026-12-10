@@ -20,6 +20,15 @@ export type HudEvent =
   | { kind: "volume" | "brightness"; value: number; muted: boolean }
   | { kind: "caps"; on: boolean };
 
+export type Popup =
+  | { kind: "bluetooth"; name: string; device: string; connected: boolean }
+  | { kind: "wifi"; ssid: string | null; connected: boolean }
+  | { kind: "power"; plugged: boolean; percent: number; low: boolean };
+
+export type WinNotification = { app: string; title: string; body: string };
+
+export type Monitor = { name: string; width: number; height: number; x: number; y: number; scale: number; primary: boolean };
+
 export type Battery = {
   hasBattery: boolean;
   percent: number;
@@ -56,6 +65,14 @@ export async function fetchJson<T>(url: string): Promise<T | null> {
   try {
     const text = isTauri ? await invoke<string | null>("http_get", { url }) : await fetch(url).then((r) => (r.ok ? r.text() : null));
     return text ? (JSON.parse(text) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchText(url: string): Promise<string | null> {
+  try {
+    return isTauri ? await invoke<string | null>("http_get", { url }) : await fetch(url).then((r) => (r.ok ? r.text() : null));
   } catch {
     return null;
   }

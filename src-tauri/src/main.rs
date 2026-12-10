@@ -3,14 +3,109 @@
 mod win;
 
 use tauri::{
-    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, WebviewWindow,
+    AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-const ALLOWED_HOSTS: [&str; 3] = ["https://lrclib.net/", "https://api.open-meteo.com/", "https://geocoding-api.open-meteo.com/"];
+const ALLOWED_HOSTS: [&str; 6] = [
+    "https://lrclib.net/",
+    "https://api.open-meteo.com/",
+    "https://geocoding-api.open-meteo.com/",
+    "https://calendar.google.com/",
+    "https://outlook.office365.com/",
+    "https://outlook.live.com/",
+];
+
+#[derive(serde::Serialize)]
+struct MonitorInfo {
+    name: String,
+    width: u32,
+    height: u32,
+    x: i32,
+    y: i32,
+    scale: f64,
+    primary: bool,
+}
+
+#[tauri::command]
+fn configure(window: WebviewWindow, monitor: Option<String>, scale: f64, hide_fullscreen: bool, notifications: bool) {
+    {
+        let mut l = win::hit::LAYOUT.lock().unwrap();
+        l.monitor = monitor;
+        l.scale = scale.clamp(0.6, 2.0);
+        l.hide_fullscreen = hide_fullscreen;
+    }
+    #[cfg(feature = "notifications")]
+    win::notifications::ENABLED.store(notifications, std::sync::atomic::Ordering::SeqCst);
+    #[cfg(not(feature = "notifications"))]
+    let _ = notifications;
+    win::hit::place(&window);
+}
+
+#[tauri::command]
+fn monitors(app: AppHandle) -> Vec<MonitorInfo> {
+    let Some(w) = app.get_webview_window("main") else { return vec![] };
+    let primary = w.primary_monitor().ok().flatten().and_then(|m| m.name().cloned());
+    w.available_monitors()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|m| {
+            let name = m.name().cloned().unwrap_or_default();
+            MonitorInfo {
+                primary: Some(&name) == primary.as_ref(),
+                width: m.size().width,
+                height: m.size().height,
+                x: m.position().x,
+                y: m.position().y,
+                scale: m.scale_factor(),
+                name,
+            }
+        })
+        .collect()
+}
+
+#[tauri::command]
+fn autostart_get(app: AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+fn autostart_set(app: AppHandle, on: bool) {
+    let a = app.autolaunch();
+    let _ = if on { a.enable() } else { a.disable() };
+}
+
+#[tauri::command]
+async fn open_settings(app: AppHandle) {
+    show_settings(&app);
+}
+
+fn show_settings(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("settings") {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html?view=settings".into()))
+        .title("Ajustes de Isla")
+        .inner_size(720.0, 600.0)
+        .resizable(false)
+        .decorations(false)
+        .transparent(true)
+        .shadow(true)
+        .center()
+        .build();
+}
+
+#[tauri::command]
+async fn capture_behind(window: WebviewWindow, x: f64, y: f64, w: f64, h: f64) -> tauri::ipc::Response {
+    let hwnd = win::hit::hwnd_of(&window);
+    let bytes = tauri::async_runtime::spawn_blocking(move || win::hit::capture(hwnd, x, y, w, h)).await.unwrap_or_default();
+    tauri::ipc::Response::new(bytes)
+}
 
 #[tauri::command]
 fn set_hit_rect(x: f64, y: f64, w: f64, h: f64) {
@@ -78,20 +173,17 @@ fn focus_and_emit(app: &AppHandle, event: &str, payload: impl serde::Serialize +
 }
 
 fn tray(app: &tauri::App) -> tauri::Result<()> {
-    let autostart = CheckMenuItem::with_id(app, "autostart", "Iniciar con Windows", true, app.autolaunch().is_enabled().unwrap_or(false), None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "Ajustes…", true, None::<&str>)?;
     let ocr = MenuItem::with_id(app, "ocr", "Copiar texto de la pantalla", true, Some("Ctrl+Alt+T"))?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&autostart, &ocr, &PredefinedMenuItem::separator(app)?, &quit])?;
+    let menu = Menu::with_items(app, &[&settings, &ocr, &PredefinedMenuItem::separator(app)?, &quit])?;
     TrayIconBuilder::with_id("isla")
         .icon(app.default_window_icon().cloned().expect("icon"))
         .tooltip("Isla")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id.as_ref() {
-            "autostart" => {
-                let a = app.autolaunch();
-                let _ = if a.is_enabled().unwrap_or(false) { a.disable() } else { a.enable() };
-            }
+            "settings" => show_settings(app),
             "ocr" => {
                 let _ = app.emit("ocr", ());
             }
@@ -143,7 +235,13 @@ fn main() {
             clip_set,
             ocr_snip,
             http_get,
-            drag_icon
+            drag_icon,
+            configure,
+            monitors,
+            autostart_get,
+            autostart_set,
+            open_settings,
+            capture_behind
         ])
         .setup(move |app| {
             let window = app.get_webview_window("main").expect("main window");
@@ -157,6 +255,9 @@ fn main() {
             win::media::start(app.handle().clone());
             win::system::start(app.handle().clone());
             win::clip::start(app.handle().clone());
+            win::bluetooth::start();
+            #[cfg(feature = "notifications")]
+            win::notifications::start(app.handle().clone());
             tray(app)?;
             Ok(())
         })

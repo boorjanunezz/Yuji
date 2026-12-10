@@ -34,6 +34,7 @@ let playing = true;
 export async function mockCall(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
   switch (cmd) {
     case "media_state":
+      if (new URLSearchParams(location.search).get("live") === "0") return null;
       return { ...demoMedia, playing, updatedAt: Date.now() };
     case "media_command":
       if (args?.action === "toggle") playing = !playing;

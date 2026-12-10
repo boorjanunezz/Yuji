@@ -45,6 +45,63 @@ pub fn battery() -> Battery {
     }
 }
 
+pub fn emit_popup(payload: serde_json::Value) {
+    if let Some(app) = APP.get() {
+        let _ = app.emit("popup", payload);
+    }
+}
+
+fn wifi_ssid() -> Option<Option<String>> {
+    use windows::Networking::Connectivity::NetworkInformation;
+    let p = NetworkInformation::GetInternetConnectionProfile().ok()?;
+    if !p.IsWlanConnectionProfile().ok()? {
+        return Some(None);
+    }
+    let ssid = p.WlanConnectionProfileDetails().ok().and_then(|d| d.GetConnectedSsid().ok()).map(|s| s.to_string()).unwrap_or_default();
+    Some(Some(ssid))
+}
+
+fn watch_power_and_wifi() {
+    unsafe {
+        let _ = windows::Win32::System::WinRT::RoInitialize(windows::Win32::System::WinRT::RO_INIT_MULTITHREADED);
+    }
+    let mut plugged: Option<bool> = None;
+    let mut low_warned = 100.0;
+    let mut wifi: Option<Option<Option<String>>> = None;
+    loop {
+        let b = battery();
+        if b.has_battery {
+            if plugged.is_some_and(|p| p != b.plugged) {
+                emit_popup(json!({ "kind": "power", "plugged": b.plugged, "percent": b.percent, "low": false }));
+            }
+            plugged = Some(b.plugged);
+            if b.plugged {
+                low_warned = 100.0;
+            } else {
+                for level in [20.0, 10.0, 5.0] {
+                    if b.percent <= level && low_warned > level {
+                        low_warned = level;
+                        emit_popup(json!({ "kind": "power", "plugged": false, "percent": b.percent, "low": true }));
+                        break;
+                    }
+                }
+            }
+        }
+        let now = wifi_ssid();
+        if let Some(prev) = &wifi {
+            if *prev != now {
+                match (&now, prev) {
+                    (Some(Some(ssid)), _) => emit_popup(json!({ "kind": "wifi", "ssid": ssid, "connected": true })),
+                    (_, Some(Some(_))) => emit_popup(json!({ "kind": "wifi", "ssid": null, "connected": false })),
+                    _ => {}
+                }
+            }
+        }
+        wifi = Some(now);
+        thread::sleep(Duration::from_secs(3));
+    }
+}
+
 fn emit_hud(payload: serde_json::Value) {
     if let Some(app) = APP.get() {
         let _ = app.emit("hud", payload);
@@ -133,4 +190,5 @@ pub fn start(app: AppHandle) {
     thread::spawn(watch_volume);
     thread::spawn(watch_caps);
     thread::spawn(watch_brightness);
+    thread::spawn(watch_power_and_wifi);
 }

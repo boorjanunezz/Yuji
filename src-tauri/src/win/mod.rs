@@ -1,6 +1,9 @@
+pub mod bluetooth;
 pub mod clip;
 pub mod hit;
 pub mod media;
+#[cfg(feature = "notifications")]
+pub mod notifications;
 pub mod system;
 
 pub fn now_ms() -> i64 {

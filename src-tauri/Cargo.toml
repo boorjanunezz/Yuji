@@ -3,6 +3,10 @@ name = "isla"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+default = ["notifications"]
+notifications = ["dep:rusqlite"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -19,11 +23,15 @@ arboard = "3"
 
 [target.'cfg(windows)'.dependencies]
 wmi = "0.18"
+windows-collections = "0.2"
+rusqlite = { version = "0.37", features = ["bundled"], optional = true }
 windows = { version = "0.61", features = [
+  "Devices_Enumeration",
   "Foundation",
   "Foundation_Collections",
   "Media_Control",
   "Media_Ocr",
+  "Networking_Connectivity",
   "Graphics_Imaging",
   "Storage_Streams",
   "Web_Http",
