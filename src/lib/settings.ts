@@ -20,6 +20,8 @@ export type Settings = {
   glass: boolean;
   glassTint: number;
   accent: string;
+  appVolume: boolean;
+  petNag: boolean;
   openOn: "hover" | "click";
   speed: "normal" | "fast";
   motionBlur: boolean;
@@ -66,6 +68,8 @@ export const DEFAULTS: Settings = {
   glass: false,
   glassTint: 40,
   accent: "auto",
+  appVolume: true,
+  petNag: true,
   openOn: "hover",
   speed: "normal",
   motionBlur: false,

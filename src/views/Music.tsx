@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Music2, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume, Volume1, Volume2, VolumeX } from "lucide-react";
 import { call } from "../lib/bridge";
 import { useUi } from "../lib/store";
-import { useSettings } from "../lib/settings";
+import { S, useSettings } from "../lib/settings";
 import { fmtTime, mediaPosition, useAccent, useNow } from "../lib/hooks";
 import { useLyrics, type Line } from "../lib/lyrics";
 
@@ -101,7 +101,7 @@ function VolumeBar() {
   useEffect(() => {
     setOwn(null);
     call<[number, boolean]>("volume_get").then((r) => r && useUi.getState().set({ volume: { value: r[0], muted: r[1] } }));
-    if (app) call<[number, boolean] | null>("app_volume_get", { app }).then((r) => r && setOwn({ value: r[0], muted: r[1] }));
+    if (app && S().appVolume) call<[number, boolean] | null>("app_volume_get", { app }).then((r) => r && setOwn({ value: r[0], muted: r[1] }));
   }, [app]);
   const vol = own ?? master;
   const apply = (value: number, muted = vol.muted && value === vol.value) => {

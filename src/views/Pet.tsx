@@ -89,7 +89,7 @@ export function PetView() {
           <Bonus />
           <span className="coins">🪙 {coins}</span>
         </div>
-        <div className="seg">
+        <div className="pet-seg">
           {TABS.map(([id, label]) => (
             <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
               {label}

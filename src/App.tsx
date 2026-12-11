@@ -217,7 +217,7 @@ function useBackend() {
       if (m === lastMinute) return;
       lastMinute = m;
       checkReminders();
-      if (S().mascot) petNag();
+      if (S().mascot && S().petNag) petNag();
       if (new Date().getMinutes() % 2 === 0) loadBattery();
     }, 5_000);
 

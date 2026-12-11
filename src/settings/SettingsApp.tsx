@@ -1,43 +1,45 @@
-import { Reorder, useDragControls } from "motion/react";
-import { useEffect, useState } from "react";
+import { motion, Reorder, useDragControls } from "motion/react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
-  Bell, BellRing, CircleCheck, Contrast, Droplet, GripVertical, Inbox, Info, LayoutGrid, Monitor, Music, PanelsTopLeft, Settings, Timer,
+  Bell, Check, GripVertical, Inbox, LayoutGrid, ListChecks, Minus, Music, Palette, PawPrint, RectangleHorizontal, Search, Settings, X,
 } from "lucide-react";
 import { call, isTauri, type Monitor as Mon } from "../lib/bridge";
 import { ACCENTS, CITIES, cityName, DEFAULTS, useRootAccent, useSettings, type PageId, type Settings as St, type WidgetId } from "../lib/settings";
+import { level, usePet } from "../lib/pet";
 import { PAGES } from "../components/Panel";
-import { Group, Row, Seg, Stepper, Toggle, clamp } from "./ui";
+import { PetFace } from "../components/PetFace";
+import { Group, Keys, QueryCtx, Row, Seg, Slider, Toggle, useHit } from "./ui";
 
-type Section = { id: string; label: string; icon: typeof Bell; color: string; view: () => React.JSX.Element };
+type Section = { id: string; label: string; sub: string; icon: typeof Bell; color: string; view: () => React.JSX.Element };
 
 const SECTIONS: Section[] = [
-  { id: "general", label: "General", icon: Settings, color: "#8e8e93", view: General },
-  { id: "display", label: "Pantalla", icon: Monitor, color: "#0a84ff", view: Display },
-  { id: "pages", label: "Páginas", icon: PanelsTopLeft, color: "#5ac8fa", view: Pages },
-  { id: "appearance", label: "Apariencia", icon: Contrast, color: "#48484a", view: Appearance },
-  { id: "music", label: "Música y letras", icon: Music, color: "#ff375f", view: MusicSec },
-  { id: "notifications", label: "Notificaciones", icon: Bell, color: "#ff453a", view: Notifs },
-  { id: "widgets", label: "Widgets", icon: LayoutGrid, color: "#0a84ff", view: WidgetsSec },
-  { id: "todo", label: "Tareas", icon: CircleCheck, color: "#30d158", view: Todo },
-  { id: "pomodoro", label: "Pomodoro", icon: Timer, color: "#bf5af2", view: Pomodoro },
-  { id: "water", label: "Agua", icon: Droplet, color: "#0a84ff", view: Water },
-  { id: "shelf", label: "Bandeja", icon: Inbox, color: "#ff9f0a", view: Shelf },
-  { id: "hud", label: "Avisos", icon: BellRing, color: "#30b0c7", view: Hud },
+  { id: "general", label: "General", sub: "Inicio, sonidos y atajos", icon: Settings, color: "#8e8e93", view: General },
+  { id: "notch", label: "Notch", sub: "Forma, tamaño y dónde vive", icon: RectangleHorizontal, color: "#0a84ff", view: Notch },
+  { id: "appearance", label: "Apariencia", sub: "Color, cristal y movimiento", icon: Palette, color: "#5e5ce6", view: Appearance },
+  { id: "pages", label: "Páginas y widgets", sub: "Qué ves al abrir el notch", icon: LayoutGrid, color: "#32ade6", view: Pages },
+  { id: "music", label: "Música", sub: "Letras y volumen", icon: Music, color: "#ff375f", view: MusicSec },
+  { id: "productivity", label: "Productividad", sub: "Tareas, calendario, Pomodoro y agua", icon: ListChecks, color: "#30d158", view: Productivity },
+  { id: "alerts", label: "Avisos", sub: "Notificaciones e indicadores del sistema", icon: Bell, color: "#ff453a", view: Alerts },
+  { id: "shelf", label: "Bandeja", sub: "Archivos, portapapeles y OCR", icon: Inbox, color: "#ff9f0a", view: Shelf },
+  { id: "pet", label: "Mascota", sub: "Tu compañero del notch", icon: PawPrint, color: "#ff6482", view: PetSec },
 ];
+const ABOUT: Section = { id: "about", label: "Isla", sub: "Versión 0.3 · uso personal", icon: Settings, color: "#000", view: About };
 
 const useS = useSettings;
 const setS = (p: Partial<St>) => useSettings.getState().set(p);
 
-async function close() {
+async function win(action: "close" | "minimize") {
   if (!isTauri) return;
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
-  void getCurrentWindow().close();
+  void getCurrentWindow()[action]();
 }
 
 export function SettingsApp() {
   const [sec, setSec] = useState("general");
+  const [q, setQ] = useState("");
+  const search = useRef<HTMLInputElement>(null);
   useRootAccent();
-  const current = [...SECTIONS, { id: "about", label: "Acerca de", icon: Info, color: "#8e8e93", view: About }].find((s) => s.id === sec)!;
+  const current = [...SECTIONS, ABOUT].find((s) => s.id === sec)!;
 
   useEffect(() => {
     if (!isTauri) return;
@@ -46,44 +48,95 @@ export function SettingsApp() {
     return useSettings.subscribe(() => void emit?.("settings-sync"));
   }, []);
 
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        search.current?.focus();
+      } else if (e.key === "Escape" && q) setQ("");
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [q]);
+
   return (
-    <div className="settings">
-      <aside>
-        <div className="drag" data-tauri-drag-region>
-          <button className="traffic" onClick={close} title="Cerrar" />
-        </div>
-        <div className="brand">
-          <img src="/icon.png" alt="" />
-          <div>
-            <b>Isla</b>
-            <span>Tu notch para Windows</span>
-          </div>
-        </div>
-        <nav>
-          {SECTIONS.map((s) => (
-            <button key={s.id} className={sec === s.id ? "on" : ""} onClick={() => setSec(s.id)}>
-              <i style={{ background: s.color }}>
-                <s.icon size={13} strokeWidth={2.4} />
-              </i>
-              {s.label}
+    <QueryCtx.Provider value={q.trim()}>
+      <div className="s-app">
+        <aside className="s-side">
+          <div className="s-lights" data-tauri-drag-region>
+            <button className="l-close" onClick={() => win("close")} title="Cerrar">
+              <X size={8} strokeWidth={3.4} />
             </button>
-          ))}
-          <hr />
-          <button className={sec === "about" ? "on" : ""} onClick={() => setSec("about")}>
-            <i style={{ background: "#636366" }}>
-              <Info size={13} strokeWidth={2.4} />
-            </i>
-            Acerca de
+            <button className="l-min" onClick={() => win("minimize")} title="Minimizar">
+              <Minus size={8} strokeWidth={3.4} />
+            </button>
+            <i />
+          </div>
+          <label className="s-search">
+            <Search size={13} strokeWidth={2.4} />
+            <input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar" spellCheck={false} />
+            {q && (
+              <button onClick={() => setQ("")}>
+                <X size={10} strokeWidth={3} />
+              </button>
+            )}
+          </label>
+          <button className={"s-me" + (sec === "about" && !q ? " on" : "")} onClick={() => (setQ(""), setSec("about"))}>
+            <img src="/icon.png" alt="" />
+            <span>
+              <b>Isla</b>
+              <small>Tu notch para Windows</small>
+            </span>
           </button>
-        </nav>
-      </aside>
-      <main>
-        <h1 data-tauri-drag-region>{current.label}</h1>
-        <div className="content" key={sec}>
-          <current.view />
-        </div>
-      </main>
-    </div>
+          <nav>
+            {SECTIONS.map((s) => (
+              <button key={s.id} className={sec === s.id && !q ? "on" : ""} onClick={() => (setQ(""), setSec(s.id))}>
+                {sec === s.id && !q && <motion.span layoutId="s-nav-pill" className="s-nav-pill" transition={{ type: "spring", stiffness: 520, damping: 40 }} />}
+                <i style={{ "--c": s.color } as React.CSSProperties}>
+                  <s.icon size={13} strokeWidth={2.3} />
+                </i>
+                <span>{s.label}</span>
+              </button>
+            ))}
+          </nav>
+        </aside>
+        <main className="s-main">
+          <header data-tauri-drag-region>
+            {q ? (
+              <>
+                <h1 data-tauri-drag-region>Resultados</h1>
+                <p data-tauri-drag-region>«{q.trim()}»</p>
+              </>
+            ) : (
+              <>
+                <h1 data-tauri-drag-region>{current.label}</h1>
+                <p data-tauri-drag-region>{current.sub}</p>
+              </>
+            )}
+          </header>
+          {q ? (
+            <div className="s-content s-results">
+              {SECTIONS.map((s) => (
+                <div key={s.id} className="s-hit-sec">
+                  <button className="s-hit-head" onClick={() => (setQ(""), setSec(s.id))}>
+                    <i style={{ "--c": s.color } as React.CSSProperties}>
+                      <s.icon size={11} strokeWidth={2.4} />
+                    </i>
+                    {s.label}
+                  </button>
+                  <s.view />
+                </div>
+              ))}
+              <div className="s-empty">Sin resultados</div>
+            </div>
+          ) : (
+            <motion.div key={sec} className="s-content" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}>
+              <current.view />
+            </motion.div>
+          )}
+        </main>
+      </div>
+    </QueryCtx.Provider>
   );
 }
 
@@ -93,8 +146,8 @@ function General() {
   useEffect(() => void call<boolean>("autostart_get").then((v) => setAuto(!!v)), []);
   return (
     <>
-      <Group label="Inicio">
-        <Row title="Iniciar con Windows">
+      <Group>
+        <Row title="Iniciar con Windows" desc="Isla se abre sola al encender el PC" k="arranque autostart">
           <Toggle
             on={auto}
             onChange={(v) => {
@@ -103,55 +156,82 @@ function General() {
             }}
           />
         </Row>
-      </Group>
-      <Group label="Notch">
-        <Row
-          title="Tamaño"
-          desc="Se aplica al momento"
-          below={<Seg wide value={s.size} onChange={(size) => setS({ size })} options={[["auto", "Auto"], [1, "100%"], [1.15, "115%"], [1.3, "130%"], [1.5, "150%"]]} />}
-        />
-        <Row title="Notch mínimo" desc="Una píldora más pequeña cuando no suena nada">
-          <Toggle on={s.minimal} onChange={(minimal) => setS({ minimal })} />
+        <Row title="Ocultar en pantalla completa" desc="Juegos, vídeos y presentaciones" k="fullscreen juego">
+          <Toggle on={s.hideFullscreen} onChange={(hideFullscreen) => setS({ hideFullscreen })} />
         </Row>
-        <Row title="Mascota" desc="Un pequeño amigo que vive en el notch">
-          <Toggle on={s.mascot} onChange={(mascot) => setS({ mascot })} />
-        </Row>
-        <Row title="Fecha y hora" desc="La hora junto al anillo de estado">
-          <Toggle on={s.clock} onChange={(clock) => setS({ clock })} />
-        </Row>
-      </Group>
-      <Group label="Sonidos">
-        <Row title="Sonidos de recordatorio" desc="Para Pomodoro, tareas y agua">
+        <Row title="Sonidos" desc="Para Pomodoro, tareas y agua" k="audio chime recordatorio">
           <Toggle on={s.sounds} onChange={(sounds) => setS({ sounds })} />
         </Row>
       </Group>
-      <Group label="Pantalla completa">
-        <Row title="Ocultar en pantalla completa" desc="Juegos, vídeos y presentaciones">
-          <Toggle on={s.hideFullscreen} onChange={(hideFullscreen) => setS({ hideFullscreen })} />
+      <Group label="Atajos de teclado">
+        <Row title="Abrir o cerrar el notch" k="atajo teclado shortcut">
+          <Keys k={["Ctrl", "Alt", "Espacio"]} />
+        </Row>
+        <Row title="Portapapeles" k="atajo teclado shortcut">
+          <Keys k={["Ctrl", "Alt", "V"]} />
+        </Row>
+        <Row title="Copiar texto de la pantalla" k="atajo teclado ocr">
+          <Keys k={["Ctrl", "Alt", "T"]} />
         </Row>
       </Group>
     </>
   );
 }
 
-function MiniNotch({ ring }: { ring: St["ring"] }) {
-  const color = { auto: "#30d158", water: "#64d2ff", tasks: "#30d158", off: "" }[ring];
+function Preview() {
+  const s = useS();
+  const look = usePet((p) => p.look);
+  if (useContext(QueryCtx)) return null;
+  const k = s.size === "auto" ? 1 : s.size;
+  const w = (s.minimal ? 92 : 150) * k;
+  const h = (s.minimal ? 18 : 22) * k;
+  const float = s.style === "floating";
   return (
-    <div className="mini-screen">
-      <div className="mini-notch">
-        {ring !== "off" && (
-          <svg viewBox="0 0 14 14" width="11" height="11">
-            <circle cx="7" cy="7" r="5" fill="none" stroke="rgba(255,255,255,.2)" strokeWidth="2.4" />
-            <circle cx="7" cy="7" r="5" fill="none" stroke={color} strokeWidth="2.4" strokeDasharray="31.4" strokeDashoffset={ring === "water" ? 18 : 9} transform="rotate(-90 7 7)" />
-          </svg>
+    <div className="s-preview">
+      <div className="pv-wall" />
+      <motion.div
+        className={"pv-notch" + (float ? " float" : "") + (s.glass ? " glass" : "")}
+        initial={false}
+        animate={{ width: w, height: h, top: float ? 8 : 0, borderRadius: float ? h / 2 : `0 0 ${h * 0.55}px ${h * 0.55}px` }}
+        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+        style={{ "--tint": s.glassTint / 100 } as React.CSSProperties}
+      >
+        {!float && (
+          <>
+            <i className="pv-sh l" />
+            <i className="pv-sh r" />
+          </>
         )}
-        <span>10:08</span>
+        {s.mascot && !s.minimal && (
+          <span className="pv-pet">
+            <PetFace mood="happy" size={13 * k} look={look} />
+          </span>
+        )}
+        <span className="pv-right">
+          {s.ring !== "off" && (
+            <svg viewBox="0 0 14 14" width={9 * k} height={9 * k}>
+              <circle cx="7" cy="7" r="5" fill="none" stroke="rgba(255,255,255,.2)" strokeWidth="2.4" />
+              <circle cx="7" cy="7" r="5" fill="none" stroke={s.ring === "water" ? "#64d2ff" : "#30d158"} strokeWidth="2.4" strokeDasharray="31.4" strokeDashoffset="10" transform="rotate(-90 7 7)" />
+            </svg>
+          )}
+          {s.clock && !s.minimal && <span style={{ fontSize: 8 * k }}>10:08</span>}
+        </span>
+      </motion.div>
+      <div className="pv-window">
+        <i />
+        <i />
+        <i />
+      </div>
+      <div className="pv-bar">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <i key={i} className={i === 0 ? "win" : ""} />
+        ))}
       </div>
     </div>
   );
 }
 
-function Display() {
+function Notch() {
   const s = useS();
   const [mons, setMons] = useState<Mon[]>([]);
   useEffect(() => {
@@ -163,46 +243,103 @@ function Display() {
   const minY = Math.min(...mons.map((m) => m.y));
   const maxX = Math.max(...mons.map((m) => m.x + m.width));
   const maxY = Math.max(...mons.map((m) => m.y + m.height));
-  const k = Math.min(380 / (maxX - minX || 1), 150 / (maxY - minY || 1));
+  const k = Math.min(420 / (maxX - minX || 1), 120 / (maxY - minY || 1));
   const selected = (m: Mon) => (s.monitor ? s.monitor === m.name : m.primary);
-  const rings: [St["ring"], string, string][] = [
-    ["auto", "Auto", "Batería en portátiles"],
-    ["water", "Agua", "El agua de hoy"],
-    ["tasks", "Tareas", "Tareas hechas hoy"],
-    ["off", "Apagado", "Sin anillo"],
-  ];
   return (
     <>
-      <Group label="Anillo junto al reloj">
-        <div className="cards4">
-          {rings.map(([v, t, d]) => (
-            <button key={v} className={"pick" + (s.ring === v ? " on" : "")} onClick={() => setS({ ring: v })}>
-              <MiniNotch ring={v} />
-              <b>{t}</b>
-              <span>{d}</span>
-            </button>
-          ))}
-        </div>
+      <Preview />
+      <Group>
+        <Row title="Estilo" k="clasico flotante forma" below={
+          <div className="s-picks two">
+            {(["classic", "floating"] as const).map((v) => (
+              <button key={v} className={"s-pick" + (s.style === v ? " on" : "")} onClick={() => setS({ style: v })}>
+                <span className={"pk-art " + v}>
+                  <i />
+                </span>
+                <b>{v === "classic" ? "Clásico" : "Flotante"}</b>
+                <small>{v === "classic" ? "Unido al borde superior" : "Una píldora bajo el borde"}</small>
+              </button>
+            ))}
+          </div>
+        } />
+        <Row title="Tamaño" k="escala grande pequeño" below={<Seg wide value={s.size} onChange={(size) => setS({ size })} options={[["auto", "Auto"], [1, "100%"], [1.15, "115%"], [1.3, "130%"], [1.5, "150%"]]} />} />
+        <Row title="Abrir al" k="hover clic click">
+          <Seg value={s.openOn} onChange={(openOn) => setS({ openOn })} options={[["hover", "Pasar el ratón"], ["click", "Hacer clic"]]} />
+        </Row>
       </Group>
-      <Group label="Pantalla del notch">
-        <Row title="Monitor" desc="Haz clic en una pantalla para mover el notch allí" />
-        <div className="monitors" style={{ height: (maxY - minY) * k + 30 }}>
-          {mons.map((m, i) => (
-            <button
-              key={m.name}
-              className={"mon" + (selected(m) ? " on" : "")}
-              style={{ left: (m.x - minX) * k + 12, top: (m.y - minY) * k + 14, width: m.width * k - 8, height: m.height * k - 8 }}
-              onClick={() => setS({ monitor: m.primary ? null : m.name })}
-            >
-              {selected(m) && <i className="mon-notch" />}
-              <b>{i + 1}</b>
-              <span>
-                {m.width}×{m.height}
-                {m.primary ? " · Principal" : ""}
-              </span>
-            </button>
-          ))}
-        </div>
+      <Group label="En reposo">
+        <Row title="Notch mínimo" desc="Una píldora más pequeña cuando no suena nada" k="pildora compacto">
+          <Toggle on={s.minimal} onChange={(minimal) => setS({ minimal })} />
+        </Row>
+        <Row title="Fecha y hora" k="reloj">
+          <Toggle on={s.clock} onChange={(clock) => setS({ clock })} />
+        </Row>
+        <Row title="Anillo" desc="El pequeño círculo junto a la hora" k="bateria agua tareas progreso">
+          <Seg
+            value={s.ring}
+            onChange={(ring) => setS({ ring })}
+            options={[["auto", "Batería"], ["water", "Agua"], ["tasks", "Tareas"], ["off", "No"]]}
+          />
+        </Row>
+      </Group>
+      {mons.length > 1 && (
+        <Group label="Pantalla">
+          <Row title="Monitor" desc="Elige en qué pantalla vive el notch" k="pantalla display" below={
+            <div className="s-monitors" style={{ height: (maxY - minY) * k + 24 }}>
+              {mons.map((m, i) => (
+                <button
+                  key={m.name}
+                  className={"s-mon" + (selected(m) ? " on" : "")}
+                  style={{ left: `calc(50% - ${((maxX - minX) * k) / 2}px + ${(m.x - minX) * k}px)`, top: (m.y - minY) * k + 12, width: m.width * k - 8, height: m.height * k - 8 }}
+                  onClick={() => setS({ monitor: m.primary ? null : m.name })}
+                >
+                  {selected(m) && <i className="s-mon-notch" />}
+                  <b>{i + 1}</b>
+                  <small>
+                    {m.width}×{m.height}
+                    {m.primary ? " · Principal" : ""}
+                  </small>
+                </button>
+              ))}
+            </div>
+          } />
+        </Group>
+      )}
+    </>
+  );
+}
+
+function Appearance() {
+  const s = useS();
+  const name = ACCENTS.find(([c]) => c === s.accent)?.[1] ?? "";
+  return (
+    <>
+      <Group>
+        <Row title="Color de acento" desc={s.accent === "auto" ? "Automático: sigue la carátula de lo que suena" : name} k="color tema accent" below={
+          <div className="s-accents">
+            {ACCENTS.map(([c, label]) => (
+              <button key={c} title={label} className={"s-acc" + (s.accent === c ? " on" : "") + (c === "auto" ? " auto" : "")} style={c === "auto" ? undefined : { background: c }} onClick={() => setS({ accent: c })}>
+                {s.accent === c && <Check size={13} strokeWidth={3.2} />}
+              </button>
+            ))}
+          </div>
+        } />
+      </Group>
+      <Group label="Cristal">
+        <Row title="Fondo de cristal" desc="Cristal esmerilado detrás del notch abierto" k="glass transparente blur">
+          <Toggle on={s.glass} onChange={(glass) => setS({ glass })} />
+        </Row>
+        {s.glass && (
+          <Row title="Oscuridad" k="tinte cristal" below={<Slider value={s.glassTint} min={0} max={100} step={5} onChange={(glassTint) => setS({ glassTint })} format={(v) => `${v}%`} />} />
+        )}
+      </Group>
+      <Group label="Movimiento">
+        <Row title="Velocidad" k="animacion rapida">
+          <Seg value={s.speed} onChange={(speed) => setS({ speed })} options={[["normal", "Suave"], ["fast", "Rápida"]]} />
+        </Row>
+        <Row title="Desenfoque de movimiento" desc="El contenido se enfoca al abrirse" k="blur animacion">
+          <Toggle on={s.motionBlur} onChange={(motionBlur) => setS({ motionBlur })} />
+        </Row>
       </Group>
     </>
   );
@@ -213,118 +350,16 @@ function PageRow({ id, on }: { id: PageId; on: boolean }) {
   const P = PAGES[id];
   const pages = useS((s) => s.pages);
   return (
-    <Reorder.Item value={pages.find((p) => p.id === id)!} dragListener={false} dragControls={controls} className={"page-row" + (on ? "" : " off")}>
+    <Reorder.Item value={pages.find((p) => p.id === id)!} dragListener={false} dragControls={controls} className={"s-page" + (on ? "" : " off")}>
       <span className="grip" onPointerDown={(e) => controls.start(e)}>
-        <GripVertical size={15} />
+        <GripVertical size={14} />
       </span>
-      <span className="page-ico">
+      <span className="s-page-ico">
         <P.icon size={14} strokeWidth={2.3} />
       </span>
-      <span className="page-name">{P.label}</span>
+      <span className="s-page-name">{P.label}</span>
       <Toggle on={on} onChange={(v) => setS({ pages: pages.map((p) => (p.id === id ? { ...p, on: v } : p)) })} />
     </Reorder.Item>
-  );
-}
-
-function Pages() {
-  const pages = useS((s) => s.pages);
-  return (
-    <>
-      <p className="lead">El notch muestra estas páginas en este orden. Arrastra para reordenar.</p>
-      <Group>
-        <Reorder.Group axis="y" values={pages} onReorder={(p) => setS({ pages: p })} className="page-list">
-          {pages.map((p) => (
-            <PageRow key={p.id} id={p.id} on={p.on} />
-          ))}
-        </Reorder.Group>
-      </Group>
-    </>
-  );
-}
-
-function Appearance() {
-  const s = useS();
-  return (
-    <>
-      <Group label="Estilo del notch">
-        <div className="cards2">
-          {(["classic", "floating"] as const).map((v) => (
-            <button key={v} className={"pick big" + (s.style === v ? " on" : "")} onClick={() => setS({ style: v })}>
-              <div className={"style-prev " + v}>
-                <div className="sp-notch">
-                  <i />
-                  <span>10:08</span>
-                </div>
-              </div>
-              <b>{v === "classic" ? "Clásico" : "Flotante"}</b>
-              <span>{v === "classic" ? "Unido al borde superior" : "Flota justo debajo del borde"}</span>
-            </button>
-          ))}
-        </div>
-        <Row title="Cristal" desc="Cristal esmerilado detrás del notch abierto">
-          <Toggle on={s.glass} onChange={(glass) => setS({ glass })} />
-        </Row>
-        <Row title="Color de acento" desc={s.accent === "auto" ? "Sigue la carátula de la música" : undefined}>
-          <div className="accents">
-            {ACCENTS.map(([c, label]) => (
-              <button
-                key={c}
-                title={label}
-                className={"acc-sw" + (s.accent === c ? " on" : "") + (c === "auto" ? " auto" : "")}
-                style={c === "auto" ? undefined : { background: c }}
-                onClick={() => setS({ accent: c })}
-              />
-            ))}
-          </div>
-        </Row>
-        <Row title="Tinte del cristal">
-          <Stepper label={`${s.glassTint}%`} onDec={() => setS({ glassTint: clamp(s.glassTint - 10, 0, 100) })} onInc={() => setS({ glassTint: clamp(s.glassTint + 10, 0, 100) })} />
-        </Row>
-      </Group>
-      <Group label="Notch">
-        <Row title="Abrir el notch">
-          <Seg value={s.openOn} onChange={(openOn) => setS({ openOn })} options={[["hover", "Al pasar"], ["click", "Clic"]]} />
-        </Row>
-      </Group>
-      <Group label="Movimiento">
-        <Row title="Velocidad de animación">
-          <Seg value={s.speed} onChange={(speed) => setS({ speed })} options={[["normal", "Normal"], ["fast", "Rápida"]]} />
-        </Row>
-        <Row title="Desenfoque de movimiento" desc="El contenido se enfoca al abrirse. Mejor en equipos recientes">
-          <Toggle on={s.motionBlur} onChange={(motionBlur) => setS({ motionBlur })} />
-        </Row>
-      </Group>
-    </>
-  );
-}
-
-function MusicSec() {
-  const s = useS();
-  return (
-    <Group label="Letras">
-      <Row title="Mostrar letras" desc="De LRCLIB, una base de letras de la comunidad">
-        <Toggle on={s.lyrics} onChange={(lyrics) => setS({ lyrics })} />
-      </Row>
-      <Row
-        title="Adelantar letras"
-        desc="Ayuda cuando las letras van un poco tarde"
-        below={<Seg wide value={s.lyricsOffset} onChange={(lyricsOffset) => setS({ lyricsOffset })} options={[[0, "No"], [300, "0,3 s"], [600, "0,6 s"], [1000, "1 s"]]} />}
-      />
-    </Group>
-  );
-}
-
-function Notifs() {
-  const s = useS();
-  return (
-    <Group label="En el notch">
-      <Row title="Mostrar notificaciones" desc="Una píldora breve cuando llega algo">
-        <Toggle on={s.notifications} onChange={(notifications) => setS({ notifications })} />
-      </Row>
-      <Row title="Vista previa del mensaje" desc="Desactivado mantiene tus mensajes en privado">
-        <Toggle on={s.notifPreview} onChange={(notifPreview) => setS({ notifPreview })} />
-      </Row>
-    </Group>
   );
 }
 
@@ -348,128 +383,169 @@ function cycle(tz: string, d: number) {
   return CITIES[(i + d + CITIES.length) % CITIES.length].tz;
 }
 
-function WidgetsSec() {
+function Pages() {
   const s = useS();
   const [slot, setSlot] = useState(0);
+  const listHit = useHit("Páginas orden reordenar", s.pages.map((p) => PAGES[p.id].label).join(" "));
   return (
     <>
-      <Group label="Elige los widgets">
-        <div className="slot-tabs">
-          <Seg value={slot} onChange={setSlot} options={[[0, "Izquierda"], [1, "Centro"], [2, "Derecha"]]} />
-        </div>
-        <div className="wgrid">
-          {(Object.keys(WIDGET_INFO) as WidgetId[]).map((id) => {
-            const at = s.widgets.indexOf(id);
-            return (
-              <button
-                key={id}
-                className={"wtile" + (s.widgets[slot] === id ? " on" : "")}
-                onClick={() => setS({ widgets: s.widgets.map((w, i) => (i === slot ? id : w)) })}
-              >
-                {at >= 0 && <em>{"ICD"[at]}</em>}
-                {WIDGET_INFO[id]}
-              </button>
-            );
-          })}
-        </div>
-      </Group>
-      <Group label="Opciones">
-        <Row title="Ciudad del tiempo">
-          <input className="sfield" defaultValue={s.city} onBlur={(e) => e.target.value.trim() && setS({ city: e.target.value.trim() })} />
+      {listHit && (
+        <Group label="Páginas" foot="Arrastra para cambiar el orden">
+          <Reorder.Group axis="y" values={s.pages} onReorder={(p) => setS({ pages: p })} className="s-pages">
+            {s.pages.map((p) => (
+              <PageRow key={p.id} id={p.id} on={p.on} />
+            ))}
+          </Reorder.Group>
+        </Group>
+      )}
+      <Group label="Widgets">
+        <Row title="Huecos" desc="Elige un hueco y después su widget" k={Object.values(WIDGET_INFO).join(" ")} below={
+          <>
+            <div className="s-slots">
+              {s.widgets.map((w, i) => (
+                <button key={i} className={"s-slot" + (slot === i ? " on" : "")} onClick={() => setSlot(i)}>
+                  <small>{["Izquierda", "Centro", "Derecha"][i]}</small>
+                  <b>{WIDGET_INFO[w]}</b>
+                </button>
+              ))}
+            </div>
+            <div className="s-wgrid">
+              {(Object.keys(WIDGET_INFO) as WidgetId[]).map((id) => (
+                <button key={id} className={s.widgets[slot] === id ? "on" : s.widgets.includes(id) ? "used" : ""} onClick={() => setS({ widgets: s.widgets.map((w, i) => (i === slot ? id : w)) })}>
+                  {WIDGET_INFO[id]}
+                </button>
+              ))}
+            </div>
+          </>
+        } />
+        <Row title="Ciudad del tiempo" k="clima weather">
+          <input className="s-field" defaultValue={s.city} onBlur={(e) => e.target.value.trim() && setS({ city: e.target.value.trim() })} />
         </Row>
-        <Row title="Reloj mundial, primera ciudad">
-          <Stepper label={cityName(s.clockA)} onDec={() => setS({ clockA: cycle(s.clockA, -1) })} onInc={() => setS({ clockA: cycle(s.clockA, 1) })} />
-        </Row>
-        <Row title="Reloj mundial, segunda ciudad">
-          <Stepper label={cityName(s.clockB)} onDec={() => setS({ clockB: cycle(s.clockB, -1) })} onInc={() => setS({ clockB: cycle(s.clockB, 1) })} />
-        </Row>
-        <Row title="Cuenta atrás">
-          <div className="inline">
-            <input className="sfield" defaultValue={s.countdownName} onBlur={(e) => setS({ countdownName: e.target.value || "Evento" })} />
-            <input className="sfield date" type="date" value={s.countdownDate} onChange={(e) => e.target.value && setS({ countdownDate: e.target.value })} />
+        <Row title="Reloj mundial" k="zona horaria ciudad" below={
+          <div className="s-inline">
+            {(["clockA", "clockB"] as const).map((key) => (
+              <div key={key} className="s-cycler">
+                <button onClick={() => setS({ [key]: cycle(s[key], -1) })}>‹</button>
+                <span>{cityName(s[key])}</span>
+                <button onClick={() => setS({ [key]: cycle(s[key], 1) })}>›</button>
+              </div>
+            ))}
           </div>
-        </Row>
+        } />
+        <Row title="Cuenta atrás" k="evento fecha" below={
+          <div className="s-inline">
+            <input className="s-field grow" defaultValue={s.countdownName} onBlur={(e) => setS({ countdownName: e.target.value || "Evento" })} />
+            <input className="s-field" type="date" value={s.countdownDate} onChange={(e) => e.target.value && setS({ countdownDate: e.target.value })} />
+          </div>
+        } />
       </Group>
     </>
   );
 }
 
-function Todo() {
+function MusicSec() {
+  const s = useS();
+  return (
+    <>
+      <Group label="Volumen">
+        <Row title="Solo la app que suena" desc="La barra de volumen baja Spotify o el navegador, no Discord ni el resto" k="spotify discord volumen app">
+          <Toggle on={s.appVolume} onChange={(appVolume) => setS({ appVolume })} />
+        </Row>
+      </Group>
+      <Group label="Letras" foot="Letras de LRCLIB, una base de datos de la comunidad">
+        <Row title="Mostrar letras" k="lyrics karaoke">
+          <Toggle on={s.lyrics} onChange={(lyrics) => setS({ lyrics })} />
+        </Row>
+        {s.lyrics && (
+          <Row title="Adelantar letras" desc="Si las letras van un poco tarde" k="lyrics offset sincronizar" below={<Slider value={s.lyricsOffset} min={0} max={1500} step={100} onChange={(lyricsOffset) => setS({ lyricsOffset })} format={(v) => (v ? `${(v / 1000).toLocaleString("es-ES")} s` : "No")} />} />
+        )}
+      </Group>
+    </>
+  );
+}
+
+function Productivity() {
   const s = useS();
   const [url, setUrl] = useState(s.icalUrl);
-  return (
-    <>
-      <Group label="Recordatorios">
-        <Row title="Cuando empieza una tarea">
-          <Toggle on={s.remindStart} onChange={(remindStart) => setS({ remindStart })} />
-        </Row>
-        <Row title="Cuando se acaba el tiempo" desc="Para tareas con rango, como 9:00-10:00">
-          <Toggle on={s.remindEnd} onChange={(remindEnd) => setS({ remindEnd })} />
-        </Row>
-        <Row title="Posponer">
-          <Seg value={s.snoozeMin} onChange={(snoozeMin) => setS({ snoozeMin })} options={[[5, "5 min"], [10, "10 min"], [15, "15 min"]]} />
-        </Row>
-      </Group>
-      <Group label="Calendario">
-        <Row title="La semana empieza en">
-          <Seg value={s.weekStart} onChange={(weekStart) => setS({ weekStart })} options={[[1, "Lunes"], [0, "Domingo"]]} />
-        </Row>
-        <Row title="Vista por defecto">
-          <Seg value={s.calView} onChange={(calView) => setS({ calView })} options={[["month", "Mes"], ["week", "Semana"]]} />
-        </Row>
-      </Group>
-      <Group label="Google Calendar">
-        <Row
-          title="Enlace del calendario"
-          desc={s.icalUrl ? "Conectado · solo lectura" : "No conectado"}
-          below={
-            <div className="inline">
-              <input className="sfield grow" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" value={url} onChange={(e) => setUrl(e.target.value)} />
-              <button className="sbtn" onClick={() => setS({ icalUrl: url.trim() })}>
-                {s.icalUrl && s.icalUrl === url.trim() ? "Guardado" : "Guardar"}
-              </button>
-            </div>
-          }
-        />
-        <Row title="Avisar antes de cada evento">
-          <Seg value={s.eventLeadMin} onChange={(eventLeadMin) => setS({ eventLeadMin })} options={[[5, "5 min"], [10, "10 min"], [15, "15 min"], [30, "30 min"]]} />
-        </Row>
-        <p className="foot">Google Calendar › Configuración › tu calendario › Dirección secreta en formato iCal</p>
-      </Group>
-    </>
-  );
-}
-
-function Pomodoro() {
-  const s = useS();
-  return (
-    <Group label="Duración">
-      <Row title="Concentración">
-        <Stepper label={`${s.focusMin} min`} onDec={() => setS({ focusMin: clamp(s.focusMin - 5, 5, 120) })} onInc={() => setS({ focusMin: clamp(s.focusMin + 5, 5, 120) })} />
-      </Row>
-      <Row title="Descanso">
-        <Stepper label={`${s.breakMin} min`} onDec={() => setS({ breakMin: clamp(s.breakMin - 1, 1, 30) })} onInc={() => setS({ breakMin: clamp(s.breakMin + 1, 1, 30) })} />
-      </Row>
-    </Group>
-  );
-}
-
-function Water() {
-  const s = useS();
   const L = (ml: number) => `${(ml / 1000).toLocaleString("es-ES", { maximumFractionDigits: 2 })} L`;
   return (
     <>
-      <Group label="Objetivo">
-        <Row title="Objetivo diario">
-          <Stepper label={L(s.waterGoal)} onDec={() => setS({ waterGoal: clamp(s.waterGoal - 250, 500, 5000) })} onInc={() => setS({ waterGoal: clamp(s.waterGoal + 250, 500, 5000) })} />
+      <Group label="Tareas">
+        <Row title="Avisar al empezar" k="recordatorio tarea">
+          <Toggle on={s.remindStart} onChange={(remindStart) => setS({ remindStart })} />
         </Row>
-        <Row title="Tamaño del vaso">
-          <Stepper label={`${s.glassMl} ml`} onDec={() => setS({ glassMl: clamp(s.glassMl - 50, 100, 1000) })} onInc={() => setS({ glassMl: clamp(s.glassMl + 50, 100, 1000) })} />
+        <Row title="Avisar al terminar" desc="Para tareas con rango, como 9:00–10:00" k="recordatorio tarea fin">
+          <Toggle on={s.remindEnd} onChange={(remindEnd) => setS({ remindEnd })} />
+        </Row>
+        <Row title="Posponer" k="snooze">
+          <Seg value={s.snoozeMin} onChange={(snoozeMin) => setS({ snoozeMin })} options={[[5, "5 min"], [10, "10 min"], [15, "15 min"]]} />
         </Row>
       </Group>
-      <Group label="Recordatorio">
-        <Row title="Recordarme beber" desc="Entre las 9:00 y las 22:00, si aún no llegas al objetivo">
+      <Group label="Calendario" foot="Google Calendar › Configuración › tu calendario › Dirección secreta en formato iCal">
+        <Row title="La semana empieza" k="lunes domingo">
+          <Seg value={s.weekStart} onChange={(weekStart) => setS({ weekStart })} options={[[1, "Lunes"], [0, "Domingo"]]} />
+        </Row>
+        <Row title="Google Calendar" desc={s.icalUrl ? "Conectado · solo lectura" : "Pega tu enlace iCal privado"} k="ical google eventos" below={
+          <div className="s-inline">
+            <input className="s-field grow" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" value={url} onChange={(e) => setUrl(e.target.value)} />
+            <button className="s-btn" onClick={() => setS({ icalUrl: url.trim() })}>
+              {s.icalUrl && s.icalUrl === url.trim() ? "Guardado" : "Guardar"}
+            </button>
+          </div>
+        } />
+        <Row title="Avisar antes de cada evento" k="evento recordatorio">
+          <Seg value={s.eventLeadMin} onChange={(eventLeadMin) => setS({ eventLeadMin })} options={[[5, "5"], [10, "10"], [15, "15"], [30, "30 min"]]} />
+        </Row>
+      </Group>
+      <Group label="Pomodoro">
+        <Row title="Concentración" k="pomodoro foco" below={<Slider value={s.focusMin} min={5} max={90} step={5} onChange={(focusMin) => setS({ focusMin })} format={(v) => `${v} min`} />} />
+        <Row title="Descanso" k="pomodoro pausa" below={<Slider value={s.breakMin} min={1} max={30} step={1} onChange={(breakMin) => setS({ breakMin })} format={(v) => `${v} min`} />} />
+      </Group>
+      <Group label="Agua" foot="Los recordatorios suenan entre las 9:00 y las 22:00 si aún no llegas al objetivo">
+        <Row title="Objetivo diario" k="agua beber" below={<Slider value={s.waterGoal} min={500} max={5000} step={250} onChange={(waterGoal) => setS({ waterGoal })} format={L} />} />
+        <Row title="Tamaño del vaso" k="agua vaso ml" below={<Slider value={s.glassMl} min={100} max={1000} step={50} onChange={(glassMl) => setS({ glassMl })} format={(v) => `${v} ml`} />} />
+        <Row title="Recordarme beber" k="agua recordatorio">
           <Seg value={s.waterRemind} onChange={(waterRemind) => setS({ waterRemind })} options={[[0, "No"], [30, "30 min"], [60, "1 h"], [90, "1,5 h"]]} />
+        </Row>
+      </Group>
+    </>
+  );
+}
+
+function Alerts() {
+  const s = useS();
+  const hud = s.hud;
+  const t = (k: keyof St["hud"]) => (v: boolean) => setS({ hud: { ...hud, [k]: v } });
+  return (
+    <>
+      <Group label="Notificaciones de Windows">
+        <Row title="Mostrar en el notch" desc="Una píldora breve cuando llega algo" k="whatsapp discord mensajes">
+          <Toggle on={s.notifications} onChange={(notifications) => setS({ notifications })} />
+        </Row>
+        <Row title="Vista previa del mensaje" desc="Apagado, tus mensajes quedan en privado" k="privacidad">
+          <Toggle on={s.notifPreview} onChange={(notifPreview) => setS({ notifPreview })} />
+        </Row>
+      </Group>
+      <Group label="Indicadores">
+        <Row title="Volumen" k="hud">
+          <Toggle on={hud.volume} onChange={t("volume")} />
+        </Row>
+        <Row title="Brillo" desc="En portátiles" k="hud">
+          <Toggle on={hud.brightness} onChange={t("brightness")} />
+        </Row>
+        <Row title="Bloq Mayús" k="caps hud">
+          <Toggle on={hud.caps} onChange={t("caps")} />
+        </Row>
+      </Group>
+      <Group label="Conexiones">
+        <Row title="Batería" desc="Al enchufar, desenchufar y con poca carga" k="cargador">
+          <Toggle on={hud.battery} onChange={t("battery")} />
+        </Row>
+        <Row title="Wi‑Fi" desc="Al conectarse o desconectarse" k="wifi red internet">
+          <Toggle on={hud.wifi} onChange={t("wifi")} />
+        </Row>
+        <Row title="Bluetooth" desc="Reconoce mandos, auriculares, teclados y ratones" k="mando xbox auriculares">
+          <Toggle on={hud.bluetooth} onChange={t("bluetooth")} />
         </Row>
       </Group>
     </>
@@ -480,58 +556,57 @@ function Shelf() {
   const s = useS();
   return (
     <>
-      <Group label="Bandeja">
-        <Row title="Empezar con la bandeja vacía" desc="Los archivos de la sesión anterior se quitan al iniciar">
+      <Group label="Bandeja de archivos">
+        <Row title="Empezar vacía" desc="Quita los archivos de la sesión anterior al iniciar" k="archivos drop">
           <Toggle on={s.shelfStartEmpty} onChange={(shelfStartEmpty) => setS({ shelfStartEmpty })} />
         </Row>
       </Group>
-      <Group label="Historial del portapapeles">
-        <Row title="Historial del portapapeles" desc="El texto que copias, listo para pegarlo otra vez">
+      <Group label="Portapapeles" foot="El historial se guarda solo en este PC">
+        <Row title="Historial" desc="Lo que copias, listo para pegarlo otra vez" k="clipboard copiar">
           <Toggle on={s.clipHistory} onChange={(clipHistory) => setS({ clipHistory })} />
         </Row>
-        <Row title="Guardar hasta">
-          <Stepper label={`${s.clipMax} elementos`} onDec={() => setS({ clipMax: clamp(s.clipMax - 10, 10, 300) })} onInc={() => setS({ clipMax: clamp(s.clipMax + 10, 10, 300) })} />
-        </Row>
-        <Row title="Recordar tras reiniciar" desc="Se guarda solo en este PC">
-          <Toggle on={s.clipPersist} onChange={(clipPersist) => setS({ clipPersist })} />
-        </Row>
+        {s.clipHistory && (
+          <>
+            <Row title="Guardar hasta" k="clipboard limite" below={<Slider value={s.clipMax} min={10} max={300} step={10} onChange={(clipMax) => setS({ clipMax })} format={(v) => `${v}`} />} />
+            <Row title="Recordar tras reiniciar" k="clipboard persistir">
+              <Toggle on={s.clipPersist} onChange={(clipPersist) => setS({ clipPersist })} />
+            </Row>
+          </>
+        )}
       </Group>
       <Group label="OCR">
-        <Row title="Copiar texto de la pantalla" desc="Selecciona una zona y Isla copia su texto">
-          <span className="keys">
-            <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>
-          </span>
+        <Row title="Copiar texto de la pantalla" desc="Selecciona una zona e Isla copia su texto" k="ocr captura">
+          <Keys k={["Ctrl", "Alt", "T"]} />
         </Row>
       </Group>
     </>
   );
 }
 
-function Hud() {
-  const hud = useS((s) => s.hud);
-  const t = (k: keyof St["hud"]) => (v: boolean) => setS({ hud: { ...hud, [k]: v } });
+function PetSec() {
+  const s = useS();
+  const pet = usePet();
+  const hit = useHit("Mascota nivel monedas", pet.look.name);
   return (
     <>
-      <Group label="Indicadores">
-        <Row title="Volumen">
-          <Toggle on={hud.volume} onChange={t("volume")} />
+      {hit && (
+        <div className="s-pet-hero">
+          <PetFace mood={s.mascot ? "happy" : "sleep"} size={84} look={pet.look} />
+          <div>
+            <b>{pet.look.name || "Isla"}</b>
+            <small>
+              Nivel {level(pet.pet.xp)} · {pet.coins} monedas
+            </small>
+            <small className="dim">Viste, alimenta y juega con ella desde la pestaña Mascota del notch</small>
+          </div>
+        </div>
+      )}
+      <Group>
+        <Row title="Mostrar en el notch" desc="Vive junto a la hora y reacciona a lo que haces" k="pou">
+          <Toggle on={s.mascot} onChange={(mascot) => setS({ mascot })} />
         </Row>
-        <Row title="Brillo" desc="En portátiles">
-          <Toggle on={hud.brightness} onChange={t("brightness")} />
-        </Row>
-        <Row title="Bloq Mayús">
-          <Toggle on={hud.caps} onChange={t("caps")} />
-        </Row>
-      </Group>
-      <Group label="Avisos emergentes">
-        <Row title="Batería" desc="Al enchufar, desenchufar y con batería baja">
-          <Toggle on={hud.battery} onChange={t("battery")} />
-        </Row>
-        <Row title="Wi‑Fi" desc="Al conectarse o desconectarse">
-          <Toggle on={hud.wifi} onChange={t("wifi")} />
-        </Row>
-        <Row title="Bluetooth" desc="Reconoce mandos, auriculares, teclados y ratones">
-          <Toggle on={hud.bluetooth} onChange={t("bluetooth")} />
+        <Row title="Avisos" desc="Te avisa si tiene hambre, está sucia o se aburre" k="hambre recordatorio">
+          <Toggle on={s.petNag} onChange={(petNag) => setS({ petNag })} />
         </Row>
       </Group>
     </>
@@ -539,38 +614,28 @@ function Hud() {
 }
 
 function About() {
+  const [sure, setSure] = useState(false);
   return (
     <>
-      <div className="about">
+      <div className="s-about">
         <img src="/icon.png" alt="" />
         <b>Isla</b>
-        <span>Versión 0.2 · uso personal</span>
+        <small>Versión 0.3</small>
       </div>
-      <Group label="Atajos">
-        <Row title="Abrir o cerrar el notch">
-          <span className="keys">
-            <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Espacio</kbd>
-          </span>
-        </Row>
-        <Row title="Portapapeles">
-          <span className="keys">
-            <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd>
-          </span>
-        </Row>
-        <Row title="Copiar texto de la pantalla">
-          <span className="keys">
-            <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd>
-          </span>
-        </Row>
-      </Group>
-      <Group>
-        <Row title="Restablecer ajustes" desc="Vuelve a los valores por defecto">
-          <button className="sbtn danger" onClick={() => useSettings.getState().set(DEFAULTS)}>
-            Restablecer
+      <Group foot="Letras de LRCLIB · Tiempo de Open-Meteo">
+        <Row title="Restablecer ajustes" desc="Vuelve a los valores de fábrica. Tus tareas y la mascota no se tocan">
+          <button
+            className={"s-btn" + (sure ? " danger" : "")}
+            onClick={() => {
+              if (!sure) return setSure(true);
+              useSettings.getState().set(DEFAULTS);
+              setSure(false);
+            }}
+          >
+            {sure ? "¿Seguro?" : "Restablecer"}
           </button>
         </Row>
       </Group>
-      <p className="foot center">Letras de LRCLIB · Tiempo de Open-Meteo</p>
     </>
   );
 }

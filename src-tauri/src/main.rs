@@ -93,8 +93,10 @@ fn show_settings(app: &AppHandle) {
     }
     let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html?view=settings".into()))
         .title("Ajustes de Isla")
-        .inner_size(720.0, 600.0)
+        .inner_size(860.0, 620.0)
         .resizable(false)
+        .theme(Some(tauri::Theme::Dark))
+        .effects(tauri::utils::config::WindowEffectsConfig { effects: vec![tauri::window::Effect::Mica], state: None, radius: None, color: None, ..Default::default() })
         .decorations(false)
         .transparent(true)
         .shadow(true)

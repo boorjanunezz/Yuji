@@ -2204,14 +2204,14 @@ main {
   background: rgba(48, 209, 88, 0.18);
   color: #30d158;
 }
-.seg {
+.pet-seg {
   display: flex;
   gap: 2px;
   padding: 2px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.07);
 }
-.seg button {
+.pet-seg button {
   flex: 1;
   height: 24px;
   border-radius: 8px;
@@ -2220,7 +2220,7 @@ main {
   color: var(--fg2);
   transition: background 0.2s, color 0.2s;
 }
-.seg button.on {
+.pet-seg button.on {
   background: rgba(255, 255, 255, 0.16);
   color: var(--fg);
 }
