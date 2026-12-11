@@ -52,6 +52,7 @@ function setHover(inside: boolean) {
   hovering = inside;
   clearTimeout(hoverTimer);
   const ui = useUi.getState();
+  if (inside && !ui.open && S().glass) useUi.setState({ glassNonce: ui.glassNonce + 1 });
   if (inside && !ui.open && S().openOn === "hover" && !ui.compact) hoverTimer = window.setTimeout(() => useUi.getState().setOpen(true), 110);
   if (!inside && ui.open) hoverTimer = window.setTimeout(() => !hovering && !shouldHoldOpen() && closeNotch(), 160);
 }

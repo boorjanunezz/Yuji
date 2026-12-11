@@ -11,7 +11,7 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_PRESENTATION_MODE};
 use windows::Win32::Foundation::RECT as WinRect;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetClassNameW, GetCursorPos, SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, GetForegroundWindow, GetWindowRect, IsIconic, IsZoomed, SetForegroundWindow, SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
+    GetClassNameW, GetCursorPos, IsWindowVisible, SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, GetForegroundWindow, GetWindowRect, IsIconic, IsZoomed, SetForegroundWindow, SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE,
 };
 
 const WIN_W: f64 = 820.0;
@@ -71,6 +71,9 @@ pub fn capture(hwnd: isize, x: f64, y: f64, w: f64, h: f64) -> Vec<u8> {
     let mut buf = vec![0u8; (dw * dh * 4) as usize];
     unsafe {
         let me = HWND(hwnd as *mut _);
+        if !IsWindowVisible(me).as_bool() {
+            return Vec::new();
+        }
         let _ = SetWindowDisplayAffinity(me, WDA_EXCLUDEFROMCAPTURE);
         thread::sleep(Duration::from_millis(60));
         let screen = GetDC(None);

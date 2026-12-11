@@ -7,6 +7,8 @@ type Rect = { w: number; h: number; top: number; scale: number };
 export function Glass({ open, tint, rect }: { open: boolean; tint: number; rect: Rect }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
+  const nonce = useUi((s) => s.glassNonce);
+  const last = useRef(0);
 
   useEffect(() => {
     const c = ref.current!;
@@ -26,7 +28,8 @@ export function Glass({ open, tint, rect }: { open: boolean; tint: number; rect:
     }
     let alive = true;
     const grab = () => {
-    if (document.hidden) return;
+    if (document.hidden || Date.now() - last.current < 1500) return;
+    last.current = Date.now();
     const layoutW = window.innerWidth / rect.scale;
     call<ArrayBuffer>("capture_behind", {
       x: ((layoutW - rect.w) / 2) * rect.scale,
@@ -53,12 +56,12 @@ export function Glass({ open, tint, rect }: { open: boolean; tint: number; rect:
     });
     };
     grab();
-    const id = open ? 0 : window.setInterval(grab, 2500);
+    const id = open ? 0 : window.setInterval(grab, 6000);
     return () => {
       alive = false;
       clearInterval(id);
     };
-  }, [open, rect.scale, rect.top]);
+  }, [open, rect.scale, rect.top, nonce]);
 
   return (
     <div className={"glass" + (ready ? " on" : "")} style={{ width: rect.w, height: rect.h, marginLeft: -rect.w / 2 }}>

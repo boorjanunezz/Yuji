@@ -146,6 +146,7 @@ type Ui = {
   open: boolean;
   compact: boolean;
   glassReady: boolean;
+  glassNonce: number;
   volume: { value: number; muted: boolean };
   notice: Notice | null;
   ocrBusy: boolean;
@@ -175,6 +176,7 @@ export const useUi = create<Ui>()((set, get) => ({
   open: false,
   compact: false,
   glassReady: false,
+  glassNonce: 0,
   volume: { value: 0.5, muted: false },
   notice: null,
   ocrBusy: false,
