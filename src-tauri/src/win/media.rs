@@ -27,6 +27,7 @@ pub struct MediaState {
     art: Option<String>,
     shuffle: Option<bool>,
     repeat: Option<i32>,
+    app: String,
 }
 
 pub enum Cmd {
@@ -119,6 +120,7 @@ fn read(mgr: &Manager, c: &mut Cache) -> windows::core::Result<MediaState> {
         art: c.art.clone(),
         shuffle,
         repeat,
+        app: s.SourceAppUserModelId().map(|a| a.to_string()).unwrap_or_default(),
     })
 }
 

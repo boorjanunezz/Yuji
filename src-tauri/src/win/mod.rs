@@ -1,3 +1,4 @@
+pub mod appvol;
 pub mod bluetooth;
 pub mod clip;
 pub mod games;

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -18,6 +19,7 @@ export type Settings = {
   style: "classic" | "floating";
   glass: boolean;
   glassTint: number;
+  accent: string;
   openOn: "hover" | "click";
   speed: "normal" | "fast";
   motionBlur: boolean;
@@ -63,6 +65,7 @@ export const DEFAULTS: Settings = {
   style: "classic",
   glass: false,
   glassTint: 40,
+  accent: "auto",
   openOn: "hover",
   speed: "normal",
   motionBlur: false,
@@ -151,3 +154,23 @@ export const CITIES: { tz: string; name: string }[] = [
 ];
 
 export const cityName = (tz: string) => CITIES.find((c) => c.tz === tz)?.name ?? tz.split("/").pop()!.replace(/_/g, " ");
+
+export const ACCENTS: [string, string][] = [
+  ["auto", "Auto"],
+  ["#0a84ff", "Azul"],
+  ["#bf5af2", "Morado"],
+  ["#ff375f", "Rosa"],
+  ["#ff453a", "Rojo"],
+  ["#ff9f0a", "Naranja"],
+  ["#ffd60a", "Amarillo"],
+  ["#30d158", "Verde"],
+  ["#64d2ff", "Cian"],
+  ["#8e8e93", "Grafito"],
+];
+
+export function useRootAccent() {
+  const accent = useSettings((s) => s.accent);
+  useEffect(() => {
+    document.documentElement.style.setProperty("--accent", accent === "auto" ? "#0a84ff" : accent);
+  }, [accent]);
+}

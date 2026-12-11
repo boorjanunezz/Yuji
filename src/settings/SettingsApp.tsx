@@ -4,7 +4,7 @@ import {
   Bell, BellRing, CircleCheck, Contrast, Droplet, GripVertical, Inbox, Info, LayoutGrid, Monitor, Music, PanelsTopLeft, Settings, Timer,
 } from "lucide-react";
 import { call, isTauri, type Monitor as Mon } from "../lib/bridge";
-import { CITIES, cityName, DEFAULTS, useSettings, type PageId, type Settings as St, type WidgetId } from "../lib/settings";
+import { ACCENTS, CITIES, cityName, DEFAULTS, useRootAccent, useSettings, type PageId, type Settings as St, type WidgetId } from "../lib/settings";
 import { PAGES } from "../components/Panel";
 import { Group, Row, Seg, Stepper, Toggle, clamp } from "./ui";
 
@@ -36,6 +36,7 @@ async function close() {
 
 export function SettingsApp() {
   const [sec, setSec] = useState("general");
+  useRootAccent();
   const current = [...SECTIONS, { id: "about", label: "Acerca de", icon: Info, color: "#8e8e93", view: About }].find((s) => s.id === sec)!;
 
   useEffect(() => {
@@ -262,6 +263,19 @@ function Appearance() {
         </div>
         <Row title="Cristal" desc="Cristal esmerilado detrás del notch abierto">
           <Toggle on={s.glass} onChange={(glass) => setS({ glass })} />
+        </Row>
+        <Row title="Color de acento" desc={s.accent === "auto" ? "Sigue la carátula de la música" : undefined}>
+          <div className="accents">
+            {ACCENTS.map(([c, label]) => (
+              <button
+                key={c}
+                title={label}
+                className={"acc-sw" + (s.accent === c ? " on" : "") + (c === "auto" ? " auto" : "")}
+                style={c === "auto" ? undefined : { background: c }}
+                onClick={() => setS({ accent: c })}
+              />
+            ))}
+          </div>
         </Row>
         <Row title="Tinte del cristal">
           <Stepper label={`${s.glassTint}%`} onDec={() => setS({ glassTint: clamp(s.glassTint - 10, 0, 100) })} onInc={() => setS({ glassTint: clamp(s.glassTint + 10, 0, 100) })} />

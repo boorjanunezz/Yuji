@@ -155,6 +155,16 @@ async fn volume_get() -> (f32, bool) {
 }
 
 #[tauri::command]
+async fn app_volume_get(app: String) -> Option<(f32, bool)> {
+    tauri::async_runtime::spawn_blocking(move || win::appvol::get(&app)).await.ok().flatten()
+}
+
+#[tauri::command]
+async fn app_volume_set(app: String, value: f32, muted: Option<bool>) -> bool {
+    tauri::async_runtime::spawn_blocking(move || win::appvol::set(&app, value, muted)).await.unwrap_or(false)
+}
+
+#[tauri::command]
 async fn volume_set(value: f32, muted: Option<bool>) {
     let _ = tauri::async_runtime::spawn_blocking(move || win::system::volume_set(value, muted)).await;
 }
@@ -266,6 +276,8 @@ fn main() {
             clip_files,
             volume_get,
             volume_set,
+            app_volume_get,
+            app_volume_set,
             battery,
             clip_set,
             ocr_snip,

@@ -16,6 +16,7 @@ export type Media = {
   art: string | null;
   shuffle?: boolean | null;
   repeat?: number | null;
+  app?: string;
 };
 
 export type HudEvent =

@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import {
-  ArrowBigUp, BatteryLow, Bell, Bluetooth, CalendarClock, Check, ClipboardCheck, Droplet, Gamepad2, Headphones, Keyboard, Mouse, Plug, PlugZap,
+  ArrowBigUp, BatteryLow, Bell, Bluetooth, CalendarClock, Check, ClipboardCheck, Droplet, Gamepad2, Headphones, Keyboard, Mouse, PawPrint, Plug, PlugZap,
   ScanText, Smartphone, Sun, SunDim, Timer, TriangleAlert, Unplug, Volume, Volume1, Volume2, VolumeX, Wifi, WifiOff,
 } from "lucide-react";
 import type { HudEvent } from "../lib/bridge";
@@ -31,12 +31,12 @@ export function Hud({ n }: { n: HudEvent }) {
 const ICONS = {
   copy: ClipboardCheck, timer: Timer, bell: Bell, scan: ScanText, check: Check, alert: TriangleAlert, app: Bell, water: Droplet, calendar: CalendarClock,
   gamepad: Gamepad2, headphones: Headphones, keyboard: Keyboard, mouse: Mouse, phone: Smartphone, bluetooth: Bluetooth, wifi: Wifi, "wifi-off": WifiOff,
-  plug: PlugZap, unplug: Unplug, "battery-low": BatteryLow,
+  plug: PlugZap, unplug: Unplug, "battery-low": BatteryLow, pet: PawPrint,
 } satisfies Record<Toast["icon"], unknown>;
 
 const TONE: Record<string, string> = {
   copy: "blue", scan: "blue", calendar: "blue", water: "cyan", wifi: "blue", bluetooth: "blue", gamepad: "green", headphones: "purple", keyboard: "blue",
-  mouse: "blue", phone: "blue", timer: "orange", bell: "orange", check: "green", plug: "green", alert: "red", "battery-low": "red", "wifi-off": "gray", unplug: "gray",
+  mouse: "blue", phone: "blue", timer: "orange", bell: "orange", check: "green", plug: "green", alert: "red", "battery-low": "red", "wifi-off": "gray", unplug: "gray", pet: "pink",
 };
 
 export function ToastView({ t }: { t: Toast }) {

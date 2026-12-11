@@ -1,3 +1,4 @@
+import { useSettings } from "./settings";
 import { useEffect, useState } from "react";
 import type { Media } from "./bridge";
 
@@ -27,7 +28,7 @@ export const fmtClock = (ms: number) => {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
-export function useAccent(src: string | null) {
+function useAlbumAccent(src: string | null) {
   const [c, setC] = useState("rgb(255,255,255)");
   useEffect(() => {
     if (!src) return setC("rgb(255,255,255)");
@@ -52,4 +53,10 @@ export function useAccent(src: string | null) {
     img.src = src;
   }, [src]);
   return c;
+}
+
+export function useAccent(src: string | null) {
+  const fixed = useSettings((s) => s.accent);
+  const album = useAlbumAccent(fixed === "auto" ? src : null);
+  return fixed === "auto" ? album : fixed;
 }

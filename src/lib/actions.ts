@@ -12,7 +12,7 @@ export function closeNotch() {
 export function shouldHoldOpen() {
   const ui = useUi.getState();
   const typing = document.activeElement instanceof HTMLInputElement && document.hasFocus();
-  return typing || ui.draggingOut || ui.fileOver;
+  return typing || ui.draggingOut || ui.fileOver || ui.gameActive;
 }
 
 export async function copyText(text: string) {

@@ -23,7 +23,7 @@ export type CalEvent = { id: string; title: string; start: number; end: number; 
 export type Notif = { id: string; app: string; title: string; body: string; at: number };
 export type ToastIcon =
   | "copy" | "timer" | "bell" | "scan" | "check" | "alert" | "app" | "water" | "calendar"
-  | "gamepad" | "headphones" | "keyboard" | "mouse" | "phone" | "bluetooth" | "wifi" | "wifi-off" | "plug" | "unplug" | "battery-low";
+  | "gamepad" | "headphones" | "keyboard" | "mouse" | "phone" | "bluetooth" | "wifi" | "wifi-off" | "plug" | "unplug" | "battery-low" | "pet";
 export type Toast = {
   kind: "toast";
   icon: ToastIcon;
@@ -163,6 +163,7 @@ type Ui = {
   notice: Notice | null;
   ocrBusy: boolean;
   draggingOut: boolean;
+  gameActive: boolean;
   fileOver: boolean;
   media: Media;
   notifs: Notif[];
@@ -193,6 +194,7 @@ export const useUi = create<Ui>()((set, get) => ({
   notice: null,
   ocrBusy: false,
   draggingOut: false,
+  gameActive: false,
   fileOver: false,
   media: blankMedia,
   notifs: [],

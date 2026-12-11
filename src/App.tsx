@@ -2,10 +2,11 @@ import { AnimatePresence, motion, type Transition } from "motion/react";
 import { useEffect } from "react";
 import { call, emitLocal, isTauri, on, type Battery, type Controller, type DropEvent, type HudEvent, type Media, type Popup, type WinNotification } from "./lib/bridge";
 import { useData, useUi, todayKey, uid, waterToday, type Tab, type Toast } from "./lib/store";
-import { notchScale, S, useSettings } from "./lib/settings";
+import { notchScale, S, useRootAccent, useSettings } from "./lib/settings";
 import { closeNotch, runOcr, shouldHoldOpen } from "./lib/actions";
 import { loadCalendar } from "./lib/ical";
 import { chime } from "./lib/sound";
+import { decay, usePet } from "./lib/pet";
 import { Panel } from "./components/Panel";
 import { Live } from "./components/Live";
 import { Idle } from "./components/Idle";
@@ -133,6 +134,16 @@ function checkReminders() {
   }
 }
 
+function petNag() {
+  const pet = usePet.getState();
+  const p = decay(pet.pet);
+  if (p.sleeping || Date.now() - pet.nagAt < 3 * 3600_000) return;
+  const why = p.hunger < 22 ? "tiene hambre" : p.clean < 22 ? "necesita un baño" : p.fun < 22 ? "se aburre" : "";
+  if (!why) return;
+  usePet.setState({ nagAt: Date.now() });
+  remind({ kind: "toast", icon: "pet", title: `${pet.look.name || "Isla"} ${why}`, detail: `${pet.coins} monedas`, action: { label: "Ver", run: () => { useData.getState().setTab("pet"); useUi.getState().setOpen(true); } } });
+}
+
 function useBackend() {
   useEffect(() => {
     const ui = useUi.getState;
@@ -206,6 +217,7 @@ function useBackend() {
       if (m === lastMinute) return;
       lastMinute = m;
       checkReminders();
+      if (S().mascot) petNag();
       if (new Date().getMinutes() % 2 === 0) loadBattery();
     }, 5_000);
 
@@ -271,6 +283,7 @@ function useDemo() {
 
 export default function App() {
   const st = useSettings();
+  useRootAccent();
   const open = useUi((s) => s.open);
   const notice = useUi((s) => s.notice);
   const media = useUi((s) => s.media);

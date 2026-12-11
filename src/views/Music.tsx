@@ -94,12 +94,22 @@ export function Music() {
 }
 
 function VolumeBar() {
-  const vol = useUi((s) => s.volume);
+  const master = useUi((s) => s.volume);
+  const app = useUi((s) => s.media.app ?? "");
+  const [own, setOwn] = useState<{ value: number; muted: boolean } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    setOwn(null);
     call<[number, boolean]>("volume_get").then((r) => r && useUi.getState().set({ volume: { value: r[0], muted: r[1] } }));
-  }, []);
+    if (app) call<[number, boolean] | null>("app_volume_get", { app }).then((r) => r && setOwn({ value: r[0], muted: r[1] }));
+  }, [app]);
+  const vol = own ?? master;
   const apply = (value: number, muted = vol.muted && value === vol.value) => {
+    if (own) {
+      setOwn({ value, muted });
+      void call("app_volume_set", { app, value, muted });
+      return;
+    }
     useUi.getState().set({ volume: { value, muted } });
     void call("volume_set", { value, muted });
   };
