@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type PageId = "music" | "today" | "widgets" | "water" | "pet" | "notifications" | "clipboard" | "shelf";
-export type WidgetId = "weather" | "pomodoro" | "battery" | "water" | "worldclock" | "moon" | "countdown" | "week" | "notes" | "timer";
+export type WidgetId = "weather" | "pomodoro" | "battery" | "water" | "worldclock" | "moon" | "countdown" | "week" | "notes" | "timer" | "controller" | "games";
 export type HudKey = "volume" | "brightness" | "caps" | "battery" | "wifi" | "bluetooth";
 
 export type Settings = {

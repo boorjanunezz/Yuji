@@ -39,6 +39,10 @@ pub enum Cmd {
 }
 
 static STATE: Mutex<Option<MediaState>> = Mutex::new(None);
+
+pub fn playing() -> bool {
+    STATE.lock().unwrap().as_ref().is_some_and(|s| s.has && s.playing)
+}
 static TX: OnceLock<Sender<Cmd>> = OnceLock::new();
 
 pub fn current() -> MediaState {

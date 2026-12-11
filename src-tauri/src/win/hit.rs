@@ -175,6 +175,13 @@ fn cover(me: isize, fg: isize) -> Option<Cover> {
     }
 }
 
+static ME: AtomicIsize = AtomicIsize::new(0);
+pub static HIDDEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn is_fullscreen(fg: isize) -> bool {
+    cover(ME.load(Relaxed), fg).is_some_and(|c| c.fullscreen)
+}
+
 fn fullscreen_app() -> bool {
     unsafe { SHQueryUserNotificationState() }
         .map(|s| s == QUNS_PRESENTATION_MODE)
@@ -184,6 +191,7 @@ fn fullscreen_app() -> bool {
 pub fn start(window: WebviewWindow) {
     thread::spawn(move || {
         let me = hwnd_of(&window);
+        ME.store(me, Relaxed);
         let mut inside = false;
         let mut hidden = false;
         let mut compact = false;
@@ -217,6 +225,7 @@ pub fn start(window: WebviewWindow) {
                 }
                 if busy != hidden {
                     hidden = busy;
+                    HIDDEN.store(busy, Relaxed);
                     unsafe {
                         let h = HWND(me as *mut _);
                         if busy {

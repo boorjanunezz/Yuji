@@ -291,6 +291,9 @@ fn main() {
             win::system::start(app.handle().clone());
             win::clip::start(app.handle().clone());
             win::bluetooth::start();
+            win::gamepad::start();
+            win::spectrum::start();
+            win::games::start();
             #[cfg(feature = "notifications")]
             win::notifications::start(app.handle().clone());
             tray(app)?;

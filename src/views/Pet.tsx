@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Moon, Smile, Sun, Utensils, Zap } from "lucide-react";
+import { useState } from "react";
+import { Check, Moon, Palette, Smile, Sun, Utensils, Zap } from "lucide-react";
 import { useUi } from "../lib/store";
-import { MOOD_TEXT, moodOf, usePet } from "../lib/pet";
+import { ACCS, COLORS, HATS, MOOD_TEXT, moodOf, usePet } from "../lib/pet";
 import { PetFace } from "../components/PetFace";
 import { usePetTick } from "../components/Mascot";
 
@@ -11,7 +12,9 @@ export function PetView() {
   const playing = useUi((s) => s.media.playing && s.media.has);
   const pet = usePet((s) => s.pet);
   const react = usePet((s) => s.react);
-  const { feed, play, pat, sleep } = usePet.getState();
+  const look = usePet((s) => s.look);
+  const { feed, play, pat, sleep, setLook } = usePet.getState();
+  const [edit, setEdit] = useState(false);
   usePetTick();
   const mood = moodOf(pet, react, playing);
   const fx = react && react.until > Date.now() ? FX[react.mood] : undefined;
@@ -45,10 +48,44 @@ export function PetView() {
         </AnimatePresence>
         {mood === "sleep" && <span className="pet-zz">z z</span>}
       </div>
+      {edit ? (
+        <div className="pet-side pet-edit">
+          <div className="pet-edit-head">
+            <input className="field slim pet-name-in" value={look.name} maxLength={14} onChange={(e) => setLook({ name: e.target.value })} placeholder="Nombre" />
+            <button className="round sm" onClick={() => setEdit(false)} title="Listo">
+              <Check size={13} strokeWidth={2.6} />
+            </button>
+          </div>
+          <div className="swatches">
+            {COLORS.map((c) => (
+              <button key={c} className={"sw" + (look.color === c ? " on" : "")} style={{ background: c }} onClick={() => setLook({ color: c })} />
+            ))}
+          </div>
+          <div className="chips">
+            {HATS.map(([id, label]) => (
+              <button key={id} className={look.hat === id ? "on" : ""} onClick={() => setLook({ hat: id })}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="chips">
+            {ACCS.map(([id, label]) => (
+              <button key={id} className={look.acc === id ? "on" : ""} onClick={() => setLook({ acc: id })}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
       <div className="pet-side">
-        <div>
-          <div className="pet-name">Isla</div>
-          <div className="sub">{MOOD_TEXT[mood]}</div>
+        <div className="pet-head">
+          <div>
+            <div className="pet-name">{look.name || "Isla"}</div>
+            <div className="sub">{MOOD_TEXT[mood]}</div>
+          </div>
+          <button className="round sm ghost" onClick={() => setEdit(true)} title="Personalizar">
+            <Palette size={14} />
+          </button>
         </div>
         <div className="pet-stats">
           <Stat icon={<Utensils size={13} />} label="Comida" v={pet.hunger} color="#ff9f0a" />
@@ -65,6 +102,7 @@ export function PetView() {
           </button>
         </div>
       </div>
+      )}
     </div>
   );
 }

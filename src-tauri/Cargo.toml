@@ -27,7 +27,9 @@ windows-collections = "0.2"
 rusqlite = { version = "0.37", features = ["bundled"], optional = true }
 windows = { version = "0.61", features = [
   "Devices_Enumeration",
+  "Devices_Power",
   "Foundation",
+  "Gaming_Input",
   "Foundation_Collections",
   "Media",
   "Media_Control",
@@ -35,6 +37,7 @@ windows = { version = "0.61", features = [
   "Networking_Connectivity",
   "Graphics_Imaging",
   "Storage_Streams",
+  "System_Power",
   "Web_Http",
   "Web_Http_Headers",
   "Win32_Foundation",

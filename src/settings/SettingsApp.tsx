@@ -325,6 +325,8 @@ const WIDGET_INFO: Record<WidgetId, string> = {
   week: "Esta semana",
   notes: "Notas",
   timer: "Temporizador",
+  controller: "Mando",
+  games: "Tiempo de juego",
 };
 
 function cycle(tz: string, d: number) {

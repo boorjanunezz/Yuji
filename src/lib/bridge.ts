@@ -25,7 +25,10 @@ export type HudEvent =
 export type Popup =
   | { kind: "bluetooth"; name: string; device: string; connected: boolean }
   | { kind: "wifi"; ssid: string | null; connected: boolean }
-  | { kind: "power"; plugged: boolean; percent: number; low: boolean };
+  | { kind: "power"; plugged: boolean; percent: number; low: boolean }
+  | { kind: "pad-low"; name: string; percent: number };
+
+export type Controller = { connected: boolean; name?: string; percent?: number | null; charging?: boolean };
 
 export type WinNotification = { app: string; title: string; body: string };
 

@@ -1105,6 +1105,15 @@ main {
   animation-duration: 0.74s;
   animation-delay: -0.45s;
 }
+.bars i:nth-child(5) {
+  animation-duration: 0.68s;
+  animation-delay: -0.2s;
+}
+.bars.live-data i {
+  animation: none;
+  transform-origin: 50% 50%;
+  transition: transform 0.07s linear;
+}
 @keyframes eq {
   from {
     transform: scaleY(0.22);
@@ -1300,10 +1309,10 @@ main {
   transition: fill 0.4s;
 }
 .pet-face.m-angry .body {
-  fill: #ffb4a8;
+  filter: sepia(0.6) saturate(2.6) hue-rotate(-28deg) brightness(0.98);
 }
 .pet-face.m-hungry .body {
-  fill: #e6e0d6;
+  filter: saturate(0.6) brightness(0.93);
 }
 .pet-face .eyes {
   fill: #000;
@@ -1994,4 +2003,94 @@ main {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+.ell {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.game-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.game-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.game-row span:last-child {
+  color: var(--fg2);
+  flex: none;
+  font-weight: 500;
+}
+.game-bar {
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.game-bar div {
+  height: 100%;
+  border-radius: inherit;
+  background: #ff375f;
+}
+.pet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.pet-edit {
+  gap: 10px;
+}
+.pet-edit-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pet-name-in {
+  flex: 1;
+  height: 28px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.swatches {
+  display: flex;
+  gap: 7px;
+}
+.sw {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+  transition: transform 0.15s;
+}
+.sw.on {
+  box-shadow: 0 0 0 2px #1c1c1e, 0 0 0 3.5px #fff;
+}
+.sw:hover {
+  transform: scale(1.12);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chips button {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--fg2);
+  background: rgba(255, 255, 255, 0.07);
+}
+.chips button:hover {
+  color: var(--fg);
+}
+.chips button.on {
+  color: #000;
+  background: #fff;
 }

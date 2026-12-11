@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   BatteryMedium, CalendarRange, Check, Clock, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSun, Droplet, Ellipsis, Globe, Hourglass,
-  MapPin, Moon, MoonStar, Pause, Pencil, Play, Plug, Plus, RotateCcw, Snowflake, StickyNote, Sun, Timer, X, Zap,
+  Gamepad2, MapPin, Moon, MoonStar, Swords, Pause, Pencil, Play, Plug, Plus, RotateCcw, Snowflake, StickyNote, Sun, Timer, X, Zap,
 } from "lucide-react";
 import { useData, useUi, todayKey, waterToday } from "../lib/store";
 import { CITIES, cityName, useSettings, type WidgetId } from "../lib/settings";
@@ -21,6 +21,8 @@ const WIDGETS: Record<WidgetId, () => React.JSX.Element> = {
   week: WeekCard,
   notes: NotesCard,
   timer: TimerCard,
+  controller: ControllerCard,
+  games: GamesCard,
 };
 
 const META: Record<WidgetId, { label: string; icon: typeof Cloud }> = {
@@ -34,6 +36,8 @@ const META: Record<WidgetId, { label: string; icon: typeof Cloud }> = {
   moon: { label: "Luna", icon: MoonStar },
   countdown: { label: "Días para…", icon: CalendarRange },
   week: { label: "Semana", icon: Clock },
+  controller: { label: "Mando", icon: Gamepad2 },
+  games: { label: "Juegos", icon: Swords },
 };
 
 export function Widgets() {
@@ -500,6 +504,82 @@ function TimerCard() {
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+function ControllerCard() {
+  const c = useUi((s) => s.controller);
+  const pct = c.percent ?? null;
+  const color = c.charging ? "var(--green)" : pct != null && pct <= 20 ? "var(--red)" : "#bf5af2";
+  return (
+    <div className="card battery pad">
+      <div className="card-top">
+        <span style={{ color: "#bf5af2" }}>Mando</span>
+        {c.charging ? <Zap size={14} fill="var(--green)" color="var(--green)" /> : <Gamepad2 size={15} />}
+      </div>
+      {c.connected ? (
+        <>
+          <div className="big">
+            {pct ?? "—"}
+            {pct != null && <small>%</small>}
+          </div>
+          <div className="card-foot">
+            <div className="batt">
+              <div className="batt-fill" style={{ width: `${pct ?? 0}%`, background: color }} />
+            </div>
+            <div className="sub ell">{c.name}</div>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="big sm">Sin mando</div>
+          <div className="card-foot sub">Conecta tu mando Xbox</div>
+        </>
+      )}
+    </div>
+  );
+}
+
+const dur = (s: number) => {
+  const h = Math.floor(s / 3600);
+  const m = Math.round((s % 3600) / 60);
+  return h ? `${h} h ${m ? `${m} min` : ""}`.trim() : `${m} min`;
+};
+
+function GamesCard() {
+  const games = useData((s) => s.games);
+  const today = games[todayKey()] ?? {};
+  const list = Object.entries(today).sort((a, b) => b[1] - a[1]);
+  const total = list.reduce((n, [, s]) => n + s, 0);
+  const week = Object.entries(games)
+    .filter(([d]) => d > todayKey(new Date(Date.now() - 7 * 86_400_000)))
+    .reduce((n, [, g]) => n + Object.values(g).reduce((a, b) => a + b, 0), 0);
+  const top = list[0]?.[1] ?? 1;
+  return (
+    <div className="card games">
+      <div className="card-top">
+        <span style={{ color: "#ff375f" }}>Jugado hoy</span>
+        <span>{dur(total)}</span>
+      </div>
+      <div className="game-list">
+        {list.length ? (
+          list.slice(0, 3).map(([name, s]) => (
+            <div key={name} className="game">
+              <div className="game-row">
+                <span className="ell">{name}</span>
+                <span>{dur(s)}</span>
+              </div>
+              <div className="game-bar">
+                <div style={{ width: `${(s / top) * 100}%` }} />
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="sub">Aún no has jugado hoy</div>
+        )}
+      </div>
+      <div className="card-foot sub">Esta semana: {dur(week)}</div>
     </div>
   );
 }

@@ -48,6 +48,8 @@ type Data = {
   events: CalEvent[];
   notes: string;
   setNotes: (notes: string) => void;
+  games: Record<string, Record<string, number>>;
+  addGame: (name: string, secs: number) => void;
   setTab: (t: Tab) => void;
   addTask: (raw: string, due?: string) => void;
   toggleTask: (id: string) => void;
@@ -76,6 +78,15 @@ export const useData = create<Data>()(
       events: [],
       notes: "",
       setNotes: (notes) => set({ notes }),
+      games: {},
+      addGame: (name, secs) =>
+        set((s) => {
+          const day = todayKey();
+          const cut = todayKey(new Date(Date.now() - 30 * 86_400_000));
+          const games = Object.fromEntries(Object.entries(s.games).filter(([d]) => d >= cut));
+          games[day] = { ...games[day], [name]: (games[day]?.[name] ?? 0) + secs };
+          return { games };
+        }),
       setTab: (tab) => set({ tab }),
       addTask: (raw, due) => {
         const m = raw.match(RANGE);
@@ -143,6 +154,7 @@ export const waterToday = (w: Data["water"]) => (w.day === todayKey() ? w.ml : 0
 type Phase = "focus" | "break";
 
 type Ui = {
+  controller: { connected: boolean; name?: string; percent?: number | null; charging?: boolean };
   open: boolean;
   compact: boolean;
   glassReady: boolean;
@@ -186,6 +198,7 @@ export const useUi = create<Ui>()((set, get) => ({
   notifs: [],
   battery: { has: false, pct: 0, charging: false },
   pomo: { phase: "focus", running: false, endsAt: 0, left: 25 * 60_000, rounds: 0 },
+  controller: { connected: false },
   setOpen: (open) => set({ open }),
   notify: (notice, ms = 1800) => {
     clearTimeout(noticeTimer);

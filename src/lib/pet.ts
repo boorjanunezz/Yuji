@@ -20,9 +20,22 @@ export function decay(p: Pet, now = Date.now()): Pet {
 
 type React = { mood: Mood; until: number } | null;
 
+export type Hat = "none" | "cap" | "crown" | "tophat" | "beanie" | "flower" | "headphones" | "party";
+export type Acc = "none" | "glasses" | "bowtie" | "scarf";
+export type Look = { name: string; color: string; hat: Hat; acc: Acc };
+
+export const COLORS = ["#f5f5f7", "#ffb3c7", "#ffc89a", "#fff1a8", "#a8f0d1", "#a8d8ff", "#cdb8ff", "#b8b8c0"];
+export const HATS: [Hat, string][] = [
+  ["none", "Nada"], ["cap", "🧢 Gorra"], ["crown", "👑 Corona"], ["tophat", "🎩 Chistera"],
+  ["beanie", "🧶 Gorro"], ["flower", "🌸 Flor"], ["headphones", "🎧 Cascos"], ["party", "🥳 Fiesta"],
+];
+export const ACCS: [Acc, string][] = [["none", "Nada"], ["glasses", "🕶️ Gafas"], ["bowtie", "🎀 Pajarita"], ["scarf", "🧣 Bufanda"]];
+
 type PetStore = {
   pet: Pet;
   react: React;
+  look: Look;
+  setLook: (l: Partial<Look>) => void;
   feed: () => void;
   play: () => void;
   pat: () => void;
@@ -42,6 +55,8 @@ export const usePet = create<PetStore>()(
       return {
         pet: fresh(),
         react: null,
+        look: { name: "Isla", color: COLORS[0], hat: "none", acc: "none" },
+        setLook: (l) => set({ look: { ...get().look, ...l } }),
         feed: () => act("eating", 1600, (p) => ({ hunger: clamp(p.hunger + 22), sleeping: false })),
         play: () => act("playing", 1400, (p) => (p.energy < 8 ? {} : { fun: clamp(p.fun + 18), energy: clamp(p.energy - 7), hunger: clamp(p.hunger - 3), sleeping: false })),
         pat: () => act("love", 1300, (p) => ({ fun: clamp(p.fun + 4), sleeping: false })),
@@ -52,7 +67,7 @@ export const usePet = create<PetStore>()(
         },
       };
     },
-    { name: "isla-pet", partialize: (s) => ({ pet: s.pet }) },
+    { name: "isla-pet", partialize: (s) => ({ pet: s.pet, look: s.look }) },
   ),
 );
 

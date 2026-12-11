@@ -45,6 +45,12 @@ pub fn battery() -> Battery {
     }
 }
 
+pub fn emit_event(name: &str, payload: serde_json::Value) {
+    if let Some(app) = APP.get() {
+        let _ = app.emit(name, payload);
+    }
+}
+
 pub fn emit_popup(payload: serde_json::Value) {
     if let Some(app) = APP.get() {
         let _ = app.emit("popup", payload);

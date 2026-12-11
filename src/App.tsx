@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, type Transition } from "motion/react";
 import { useEffect } from "react";
-import { call, emitLocal, isTauri, on, type Battery, type DropEvent, type HudEvent, type Media, type Popup, type WinNotification } from "./lib/bridge";
+import { call, emitLocal, isTauri, on, type Battery, type Controller, type DropEvent, type HudEvent, type Media, type Popup, type WinNotification } from "./lib/bridge";
 import { useData, useUi, todayKey, uid, waterToday, type Tab, type Toast } from "./lib/store";
 import { notchScale, S, useSettings } from "./lib/settings";
 import { closeNotch, runOcr, shouldHoldOpen } from "./lib/actions";
@@ -72,8 +72,15 @@ function popupToast(p: Popup): Toast | null {
   const hud = S().hud;
   if (p.kind === "bluetooth" && hud.bluetooth) {
     const what = p.device === "gamepad" ? "Mando" : p.device === "headphones" ? "Audio" : "Bluetooth";
-    return { kind: "toast", icon: POPUP_ICON[p.device] ?? "bluetooth", title: p.name, detail: p.connected ? `${what} conectado` : `${what} desconectado` };
+    const pct = p.device === "gamepad" && p.connected ? useUi.getState().controller.percent : null;
+    return {
+      kind: "toast",
+      icon: POPUP_ICON[p.device] ?? "bluetooth",
+      title: p.name,
+      detail: p.connected ? `${what} conectado${pct != null ? ` · ${pct} %` : ""}` : `${what} desconectado`,
+    };
   }
+  if (p.kind === "pad-low" && hud.bluetooth) return { kind: "toast", icon: "gamepad", title: `Mando con poca batería · ${p.percent} %`, detail: p.name };
   if (p.kind === "wifi" && hud.wifi)
     return p.connected
       ? { kind: "toast", icon: "wifi", title: p.ssid || "Wi‑Fi", detail: "Conectado" }
@@ -138,6 +145,8 @@ function useBackend() {
         if (n.kind === "volume") ui().set({ volume: { value: n.value, muted: n.muted } });
         if (S().hud[n.kind] && !ui().open) ui().notify(n, 1500);
       }),
+      on<Controller>("controller", (c) => ui().set({ controller: c })),
+      on<{ name: string; secs: number }>("gametime", ({ name, secs }) => data().addGame(name, secs)),
       on<Popup>("popup", (p) => {
         const t = popupToast(p);
         if (t) ui().notify(t, 3500);

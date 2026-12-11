@@ -1,7 +1,10 @@
 pub mod bluetooth;
 pub mod clip;
+pub mod games;
+pub mod gamepad;
 pub mod hit;
 pub mod media;
+pub mod spectrum;
 #[cfg(feature = "notifications")]
 pub mod notifications;
 pub mod system;
