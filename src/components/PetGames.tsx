@@ -3,6 +3,7 @@ import { RotateCcw, X } from "lucide-react";
 import { useUi } from "../lib/store";
 import { FOODS, usePet, type GameId } from "../lib/pet";
 import { PetFace } from "./PetFace";
+import { Coin } from "../views/Pet";
 
 type Drop = { x: number; y: number; v: number; e: string; kind: "food" | "coin" | "bomb" };
 type Obs = { x: number; w: number; h: number; e: string; coin?: boolean; y?: number; done?: boolean };
@@ -196,7 +197,9 @@ export function PetGame({ game, onExit }: { game: GameId; onExit: () => void }) 
         <div className="game-over">
           <div className="go-score">{over.score}</div>
           <div className="sub">{over.record ? "¡Nuevo récord!" : `Récord ${usePet.getState().best[game]}`}</div>
-          <div className="go-coins">+{over.coins} 🪙</div>
+          <div className="go-coins">
+            +<Coin n={over.coins} />
+          </div>
           <div className="go-actions">
             <button onClick={() => setRun((r) => r + 1)}>
               <RotateCcw size={13} /> Otra vez

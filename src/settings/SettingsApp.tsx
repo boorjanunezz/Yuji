@@ -20,7 +20,7 @@ const SECTIONS: Section[] = [
   { id: "music", label: "Música", sub: "Letras y volumen", icon: Music, color: "#ff375f", view: MusicSec },
   { id: "productivity", label: "Productividad", sub: "Tareas, calendario, Pomodoro y agua", icon: ListChecks, color: "#30d158", view: Productivity },
   { id: "alerts", label: "Avisos", sub: "Notificaciones e indicadores del sistema", icon: Bell, color: "#ff453a", view: Alerts },
-  { id: "shelf", label: "Bandeja", sub: "Archivos, portapapeles y OCR", icon: Inbox, color: "#ff9f0a", view: Shelf },
+  { id: "shelf", label: "Vault", sub: "Archivos, portapapeles y OCR", icon: Inbox, color: "#ff9f0a", view: Shelf },
   { id: "pet", label: "Mascota", sub: "Tu compañero del notch", icon: PawPrint, color: "#ff6482", view: PetSec },
 ];
 const ABOUT: Section = { id: "about", label: "Isla", sub: "Versión 0.3 · uso personal", icon: Settings, color: "#000", view: About };
@@ -556,7 +556,7 @@ function Shelf() {
   const s = useS();
   return (
     <>
-      <Group label="Bandeja de archivos">
+      <Group label="Archivos">
         <Row title="Empezar vacía" desc="Quita los archivos de la sesión anterior al iniciar" k="archivos drop">
           <Toggle on={s.shelfStartEmpty} onChange={(shelfStartEmpty) => setS({ shelfStartEmpty })} />
         </Row>

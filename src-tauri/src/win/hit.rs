@@ -8,6 +8,7 @@ use windows::Win32::Graphics::Gdi::{
     CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SelectObject, SetStretchBltMode, StretchBlt, BITMAPINFO,
     BITMAPINFOHEADER, BI_RGB, CAPTUREBLT, DIB_RGB_COLORS, HALFTONE, SRCCOPY, GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_PRESENTATION_MODE};
 use windows::Win32::Foundation::RECT as WinRect;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -141,6 +142,21 @@ fn cursor_inside() -> bool {
     px >= left && px < left + w * g.scale && py >= top && py < top + h * g.scale
 }
 
+fn drag_near(me: isize) -> bool {
+    unsafe {
+        if GetAsyncKeyState(VK_LBUTTON.0 as i32) as u16 & 0x8000 == 0 {
+            return false;
+        }
+        let mut p = POINT::default();
+        let mut r = WinRect::default();
+        if GetCursorPos(&mut p).is_err() || GetWindowRect(HWND(me as *mut _), &mut r).is_err() {
+            return false;
+        }
+        let band = (r.bottom - r.top).min(90);
+        p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.top + band
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Default)]
 struct Cover {
     fullscreen: bool,
@@ -193,6 +209,7 @@ pub fn start(window: WebviewWindow) {
         let me = hwnd_of(&window);
         ME.store(me, Relaxed);
         let mut inside = false;
+        let mut hovered = false;
         let mut hidden = false;
         let mut compact = false;
         let mut last_cover = Cover::default();
@@ -201,11 +218,16 @@ pub fn start(window: WebviewWindow) {
             thread::sleep(Duration::from_millis(30));
             tick = tick.wrapping_add(1);
 
-            let now = !hidden && cursor_inside();
+            let fg_now = unsafe { GetForegroundWindow() }.0 as isize;
+            let hov = !hidden && cursor_inside();
+            let now = hov || (!hidden && fg_now != me && drag_near(me));
             if now != inside {
                 inside = now;
                 let _ = window.set_ignore_cursor_events(!inside);
-                let _ = window.emit("hover", inside);
+            }
+            if hov != hovered {
+                hovered = hov;
+                let _ = window.emit("hover", hovered);
             }
 
             let fg = unsafe { GetForegroundWindow() }.0 as isize;

@@ -22,7 +22,7 @@ export const PAGES: Record<PageId, { icon: typeof Music2; label: string; view: (
   pet: { icon: PawPrint, label: "Mascota", view: PetView },
   notifications: { icon: Bell, label: "Avisos", view: Notifications },
   clipboard: { icon: ClipboardList, label: "Portapapeles", view: Clipboard },
-  shelf: { icon: Inbox, label: "Bandeja", view: Shelf },
+  shelf: { icon: Inbox, label: "Vault", view: Shelf },
 };
 
 export function Panel() {
