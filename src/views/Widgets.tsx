@@ -542,6 +542,7 @@ function ControllerCard() {
 }
 
 const dur = (s: number) => {
+  if (s < 60) return s ? "<1 min" : "0 min";
   const h = Math.floor(s / 3600);
   const m = Math.round((s % 3600) / 60);
   return h ? `${h} h ${m ? `${m} min` : ""}`.trim() : `${m} min`;

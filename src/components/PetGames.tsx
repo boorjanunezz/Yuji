@@ -179,7 +179,7 @@ export function PetGame({ game, onExit }: { game: GameId; onExit: () => void }) 
   }, [game, run]);
 
   return (
-    <div className="game">
+    <div className="pet-game">
       <canvas ref={canvas} />
       <div ref={petEl} className="game-pet">
         <PetFace mood={over ? "angry" : mood} size={PET} />
